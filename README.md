@@ -1,7 +1,7 @@
 # ICD-10-CM 急診快速查詢
 
 單檔、可離線使用的臺灣 2023 年版 ICD-10-CM 中英診斷碼搜尋工具。正式頁面：
-[https://tools.kiwi-ai.uk/icd10/](https://tools.kiwi-ai.uk/icd10/)
+[https://er.kiwi-ai.uk/icd10/](https://er.kiwi-ai.uk/icd10/)
 
 本工具是查詢輔助，不是最終診斷、申報或編碼判定。送出前仍須由臨床人員依病歷，核對官方 Alphabetic Index、Tabular List、Includes、Excludes、Code first／Use additional code、側別與第七碼照護階段。
 
