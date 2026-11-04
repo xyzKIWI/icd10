@@ -177,11 +177,14 @@
     .trauma{padding:10px}
     .seg button{padding:7px 8px}
   }
+  a.homebtn{display:inline-flex;align-items:center;justify-content:center;text-decoration:none;color:inherit}
 </style>
 </head>
 <body>
 <header>
   <div class="topbar">
+    <a class="iconbtn homebtn" id="backHome" href="../" aria-label="回急診臨床小工具" title="回急診臨床小工具">⌂</a>
+    <script>if(location.hostname.endsWith('github.io'))document.getElementById('backHome').href='/ed-tools/';</script>
     <h1>ICD-10 速查 <small id="meta"></small></h1>
     <button class="iconbtn" id="fbBtn" type="button" aria-label="回報問題" title="回報搜尋問題">✏️</button>
     <button class="iconbtn" id="themeBtn" type="button" aria-label="切換明暗模式" title="切換明暗模式">☀</button>
@@ -326,7 +329,7 @@
   <div id="out"><div class="empty">輸入診斷關鍵字開始查詢<br>外傷碼請確認照護階段</div></div>
 </main>
 <div class="disclaimer">
-  ⚠️ <b>使用說明</b>：本工具供醫療專業人員查詢候選碼，<b>非官方編碼系統</b>。採台灣健保使用的 2023 ICD-10-CM，最終編碼仍須核對官方索引、類目表及編碼規則。查詢在本機處理，回饋草稿不自動上傳或永久儲存；開啟 Google 表單後由使用者確認送出。網站託管服務可能記錄連線與頁面效能資料；請勿輸入病人個資。
+  ⚠️ <b>免責與使用說明</b>：本工具供醫療專業人員查詢候選碼，<b>非官方編碼系統</b>。採台灣健保使用的 2023 ICD-10-CM，最終編碼仍須核對官方索引、類目表及編碼規則。查詢在本機處理，回饋草稿不自動上傳或永久儲存；開啟 Google 表單後由使用者確認送出。網站託管服務可能記錄連線與頁面效能資料；請勿輸入病人個資。
 </div>
 <footer id="ver"></footer>
 
