@@ -173,7 +173,9 @@
   .tool-title .caret{font-size:11px;color:var(--accent);margin-left:6px;font-weight:400}
   @media (max-width:560px){
     main{padding-left:10px;padding-right:10px}
-    .figure-grid{gap:8px}
+    /* 手機：正反兩張圖改上下排，熱區約放大 2 倍，減少點偏查錯部位 */
+    .figure-grid{grid-template-columns:1fr;gap:10px}
+    .figure-pane{width:100%;max-width:360px;margin:0 auto}
     .trauma{padding:10px}
     .seg button{padding:7px 8px}
   }
