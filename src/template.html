@@ -5,7 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="referrer" content="no-referrer">
 <meta name="description" content="台灣健保 2023 ICD-10-CM 中英文診斷碼速查，支援臨床縮寫與外傷部位查詢。">
-<title>ICD-10 速查</title>
+<title>ICD-10 速查｜急診臨床小工具</title>
+<meta name="theme-color" content="#16395b">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%2316395b'/%3E%3Ctext x='16' y='22' font-size='12' font-weight='700' text-anchor='middle' fill='%2338bdf8' font-family='sans-serif'%3EICD%3C/text%3E%3C/svg%3E">
 <style>
   :root{ color-scheme:light; --bg:#f4f7fb; --card:#ffffff; --panel:#eef3f8; --field:#ffffff;
          --line:#c9d5e3; --txt:#142033; --sub:#52657b; --muted:#52657b;
@@ -26,15 +28,24 @@
   #status{font-size:13px;color:var(--warn);margin:8px 2px;line-height:1.5}
   body{margin:0;font-family:-apple-system,"PingFang TC","Microsoft JhengHei",system-ui,sans-serif;
        background:var(--bg);color:var(--txt);-webkit-text-size-adjust:100%}
-  header{position:sticky;top:0;background:var(--header);backdrop-filter:blur(14px);
-         padding:14px 14px 10px;border-bottom:1px solid var(--line);z-index:5}
-  .topbar{display:flex;align-items:center;gap:10px;margin-bottom:8px}
-  h1{font-size:16px;margin:0 0 8px;color:var(--sub);font-weight:600;letter-spacing:.3px}
-  .topbar h1{margin:0;flex:1}
-  h1 small{color:var(--muted);font-weight:400}
+  /* 全站一致的深藍標題帶（不黏頂）；內層與下方 main 內容同寬、置中、左緣對齊 */
+  .site-hdr{background:linear-gradient(135deg,#16395b,#1e4d77);color:#fff;padding:6px 0 16px}
+  .site-hdr-inner,.toolbar-inner{max-width:760px;margin:0 auto;padding:0 12px;text-align:left}
+  .hdr-row{display:flex;align-items:center;justify-content:space-between;gap:10px}
+  .hdr-tools{display:flex;gap:8px}
+  .back-home{display:inline-flex;align-items:center;min-height:44px;color:#bae6fd;font-size:.875rem;text-decoration:none}
+  .back-home:hover{text-decoration:underline}
+  .back-home:focus-visible{outline:2px solid #7dd3fc;outline-offset:2px;border-radius:4px}
+  .site-hdr h1{margin:0;font-size:1.5rem;line-height:1.35;font-weight:700;color:#fff}
+  .site-hdr .sub{margin:4px 0 0;color:#cfe3f4;font-size:.9rem}
+  @media(max-width:680px){.site-hdr h1{font-size:1.25rem}}
+  /* 黏頂工具列：搜尋框、範圍按鈕維持淺色底 */
+  .toolbar{position:sticky;top:0;background:var(--header);backdrop-filter:blur(14px);
+         padding:10px 0;border-bottom:1px solid var(--line);z-index:5}
   .iconbtn{min-width:44px;min-height:44px;border-radius:9px;border:1px solid var(--line);background:var(--field);
        color:var(--sub);font-size:17px;cursor:pointer}
   .iconbtn:active{transform:translateY(1px)}
+  .site-hdr .iconbtn{background:rgba(255,255,255,.12);border-color:rgba(255,255,255,.35);color:#fff}
   #q{width:100%;font-size:19px;padding:13px 14px;border-radius:12px;border:1px solid var(--line);
      background:var(--field);color:var(--txt);outline:none}
   #q:focus{border-color:var(--accent)}
@@ -179,24 +190,30 @@
     .figure-pane{width:100%;max-width:360px;margin:0 auto}
     .trauma{padding:10px}
     .seg button{padding:7px 8px}
-    /* 手機：黏頂區只留標題列、搜尋框、範圍與狀態；版本字串改看頁尾 #ver */
-    h1 small{display:none}
-    header{padding:10px 12px 8px}
+    /* 手機：黏頂區只留搜尋框、範圍與狀態 */
+    .site-hdr-inner,.toolbar-inner{padding:0 10px}
+    .toolbar{padding:8px 0}
     #q{padding-top:10px;padding-bottom:10px}
     #status:empty{margin:0}
   }
-  a.homebtn{display:inline-flex;align-items:center;justify-content:center;text-decoration:none;color:inherit}
 </style>
 </head>
 <body>
-<header>
-  <div class="topbar">
-    <a class="iconbtn homebtn" id="backHome" href="../" aria-label="回急診臨床小工具" title="回急診臨床小工具">⌂</a>
-    <script>if(location.hostname.endsWith('github.io'))document.getElementById('backHome').href='/ed-tools/';</script>
-    <h1>ICD-10 速查 <small id="meta"></small></h1>
-    <button class="iconbtn" id="fbBtn" type="button" aria-label="回報問題" title="回報搜尋問題">✏️</button>
-    <button class="iconbtn" id="themeBtn" type="button" aria-label="切換明暗模式" title="切換明暗模式">☀</button>
+<header class="site-hdr">
+  <div class="site-hdr-inner">
+    <div class="hdr-row">
+      <a class="back-home" id="back-home" href="../">← 急診臨床小工具</a>
+      <script>if(location.hostname.endsWith('github.io'))document.getElementById('back-home').href='/ed-tools/';</script>
+      <span class="hdr-tools">
+        <button class="iconbtn" id="fbBtn" type="button" aria-label="回報問題" title="回報搜尋問題">✏️</button>
+        <button class="iconbtn" id="themeBtn" type="button" aria-label="切換明暗模式" title="切換明暗模式">☀</button>
+      </span>
+    </div>
+    <h1>ICD-10 速查</h1>
+    <p class="sub" id="meta"></p>
   </div>
+</header>
+<div class="toolbar"><div class="toolbar-inner">
   <div class="searchbar">
     <input id="q" aria-label="診斷、縮寫或 ICD-10-CM 代碼" maxlength="500" autocomplete="off" autocapitalize="off" spellcheck="false"
            placeholder="例：contusion left forearm、左前臂挫傷、lt radial fx、頭部撕裂傷">
@@ -218,7 +235,7 @@
     </div>
   </div>
   <div id="status" role="status" aria-live="polite"></div>
-</header>
+</div></div>
 <main>
   <div class="hint">支援中英文與縮寫。結果為候選碼；請核對診斷條件與照護階段後再複製。查詢在本機處理，請勿輸入病人個資。</div>
   <label class="dotopt main-dotopt"><input type="checkbox" id="dotTog"> <span><b>去小數點</b>：複製時不含小數點（N20.0→N200）</span></label>
