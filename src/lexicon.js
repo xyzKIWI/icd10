@@ -305,7 +305,8 @@ const TRAUMA_RULES = [
   [[/頸/, /拉傷/], ["S16.1"], "strain muscle neck"],
   [[/下背|腰/, /拉傷/], ["S39.012"], "strain muscle lower back"],
   [[/閃到腰|腰.{0,2}閃到/], ["S39.012","S33.5"], "strain muscle lower back"],
-  [[/下背|腰/, /扭傷/], ["S33.5","S33.8","S33.9"], "sprain ligaments lumbar spine"],
+  [[/下背|腰/, /韌帶/, /扭傷/], ["S33.5","S33.8","S33.9"], "sprain ligaments lumbar spine"],
+  [[/下背|腰/, /扭傷/], ["S33.9","S33.5","S33.8"], "sprain unspecified parts lumbar spine pelvis"],   // Kiwi 2026-12-25 定：先給未明示 S33.9
   [[/背/, /扭傷/], ["S23.3","S33.5"], "sprain ligaments thoracic spine"],
   [[/頸椎|後頸/, /扭傷/], ["S13.4","S13.8","S13.9"], "sprain ligaments cervical spine"],
   [[/後頸/, /挫|瘀/], ["S10.8","S10.9"], "contusion other specified part neck", /contusion/i],

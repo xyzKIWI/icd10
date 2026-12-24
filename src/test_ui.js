@@ -66,7 +66,7 @@ test('trauma body-map first result is the right body part and injury type',()=>{
     neck:['S10.93','S10.91','S11.91','S12.9','T20.07'], neck_back:['S10.83','S10.81','S11.81','S12.9','T20.07'], occiput:['S00.03','S00.01','S01.01','S02.11','T20.05'],
     chest:['S20.211','S20.311','S21.111','S22.31','T21.01'], upper_back:['S20.221','S20.411','S21.211','S22.009','T21.03'],
     abdomen:['S30.1','S30.811','S31.11',null,'T21.02'], pelvis:['S30.0','S30.810','S31.010','S32.9','T21.02'],
-    lower_back:['S30.0','S30.810','S31.010','S32.009','T21.04'], buttock:['S30.0','S30.810','S31.811','S32.10','T21.05'],
+    lower_back:['S30.0','S30.810','S31.010','S32.009','T21.04'], buttock:['S30.0','S30.810','S31.811','S32.9','T21.05'],
     scapula:['S40.011','S40.211','S41.011','S42.101','T22.061'], shoulder:['S40.011','S40.211','S41.011','S42.91','T22.051'],
     upper_arm:['S40.021','S40.811','S41.111','S42.301','T22.031'], elbow:['S50.01','S50.311','S51.011','S42.401','T22.021'],
     forearm:['S50.11','S50.811','S51.811','S52.91','T22.011'], wrist:['S60.211','S60.811','S61.511','S52.501','T23.071'],
@@ -171,7 +171,7 @@ test('figure lists stay on the clicked body part and injury type',()=>{
     for(const en of list(part,'laceration')) assert.doesNotMatch(en,/bite|puncture/i,part+'/laceration');
   }
   const first=(part,injury)=>core.searchCore(INDEX,figureQuery(injury,'',map[part][injury].q),'all',figurePrefixes(map[part][injury],injury))[0][1].e.c;
-  assert.deepEqual([first('neck_back','sprain'),first('lower_back','sprain'),first('upper_back','sprain'),first('chest','dislocation')],['S13.4','S33.5','S23.3','S23.20']);
+  assert.deepEqual([first('neck_back','sprain'),first('lower_back','sprain'),first('upper_back','sprain'),first('chest','dislocation')],['S13.4','S33.9','S23.3','S23.20']);
 });
 test('a body part without codes for that injury type says so instead of showing other injuries',()=>{
   const {map,noMatch,figurePrefixes}=loadTraumaMap();

@@ -763,7 +763,7 @@ const ANATOMICAL_MAP={
   },
   back_lower:injuryMap("S30","S31","S32","S33","low back lumbar"),
   lower_back:injuryMap(["S30.0","S30.810"],"S31.0",["S32.0","S32.1","S32.2"],"S33","lower back lumbar sacrum coccyx","unspecified lumbar vertebra"),
-  buttock:injuryMap(["S30.0","S30.810"],"S31.8",["S32.1","S32.2","S32.3","S32.6","S32.8","S32.9"],NO_MATCH_PREFIX,"buttock pelvis","unspecified sacrum coccyx"),
+  buttock:injuryMap(["S30.0","S30.810"],"S31.8",["S32.1","S32.2","S32.3","S32.6","S32.8","S32.9"],NO_MATCH_PREFIX,"buttock pelvis","unspecified parts lumbosacral spine pelvis"),
   scapula:injuryMap("S40","S41","S42.1","S43.8","scapula shoulder"),
   shoulder:injuryMap("S40","S41","S42","S43","shoulder"),
   upper_arm:injuryMap("S40","S41","S42",NO_MATCH_PREFIX,"upper arm"),
@@ -931,7 +931,7 @@ for(const [part,p] of Object.entries(OPEN_PART)) ANATOMICAL_MAP[part].laceration
 for(const [part,[p,name]] of Object.entries(SUPERFICIAL)) Object.assign(ANATOMICAL_MAP[part].abrasion,{prefixes:[].concat(p),name});
 for(const [part,p] of Object.entries({chest:["S23.4","S23.8","S23.9"],upper_back:["S23.3","S23.41","S23.8","S23.9"],pelvis:["S33.4","S33.6","S33.8","S33.9"],wrist:["S63.3","S63.5"],ankle:["S93.4"],foot:["S93.5","S93.6"]})) ANATOMICAL_MAP[part].sprain.prefixes=p;
 ANATOMICAL_MAP.neck_back.sprain.q="ligaments cervical spine";   // 官方索引 cervical→S13.4
-ANATOMICAL_MAP.lower_back.sprain=injuryEntry(["S33.5","S33.6","S33.8","S33.9"],"ligaments lumbar spine");   // 官方索引 lumbar→S33.5
+ANATOMICAL_MAP.lower_back.sprain=injuryEntry(["S33.5","S33.6","S33.8","S33.9"],"unspecified parts lumbar spine pelvis");   // Kiwi 2026-12-25 定：下背扭傷先給未明示 S33.9
 for(const [part,site] of Object.entries({neck:"of neck",neck_back:"of neck",chest:"chest wall",breast:"chest wall",abdomen:"abdominal wall",pelvis:"abdominal wall|genital region",upper_back:"upper back",lower_back:"lower back",buttock:"buttock",anus:"buttock",
   scapula:"scapular",shoulder:"shoulder",upper_arm:"upper arm",elbow:"elbow",forearm:"forearm",wrist:"wrist",hand:"hand",thigh:"thigh",knee:"knee",lower_leg:"lower leg",ankle:"ankle",foot:"foot",heel:"foot"})) ANATOMICAL_MAP[part].burn.name=new RegExp(site,"i");
 let traumaInjury="contusion", traumaSideMode="auto";
