@@ -63,10 +63,10 @@ test('trauma body-map first result is the right body part and injury type',()=>{
     eye:['S00.11','S00.211','S01.111','S02.31','T26.01'], eyeball:['S05.11','S05.01','S05.31',null,'T26.41'],
     ear:['S00.431','S00.411','S01.311',null,'T20.011'], mouth_lip:['S00.531','S00.511','S01.511',null,'T20.02'],
     oral:['S00.532','S00.512','S01.512','S02.5','T28.0'], jaw:['S00.83','S00.81','S01.411','S02.6','T20.03'],
-    neck:['S10.93','S10.91','S11.91','S12.9','T20.07'], occiput:['S00.03','S00.01','S01.01','S02.11','T20.05'],
+    neck:['S10.93','S10.91','S11.91','S12.9','T20.07'], neck_back:['S10.83','S10.81','S11.81','S12.9','T20.07'], occiput:['S00.03','S00.01','S01.01','S02.11','T20.05'],
     chest:['S20.211','S20.311','S21.111','S22.31','T21.01'], upper_back:['S20.221','S20.411','S21.211','S22.009','T21.03'],
     abdomen:['S30.1','S30.811','S31.11',null,'T21.02'], pelvis:['S30.0','S30.810','S31.010','S32.9','T21.02'],
-    lower_back:['S30.0','S30.810','S31.010','S32.009','T21.04'], buttock:['S30.0','S30.810','S31.811','S32.9','T21.05'],
+    lower_back:['S30.0','S30.810','S31.010','S32.009','T21.04'], buttock:['S30.0','S30.810','S31.811','S32.10','T21.05'],
     scapula:['S40.011','S40.211','S41.011','S42.101','T22.061'], shoulder:['S40.011','S40.211','S41.011','S42.91','T22.051'],
     upper_arm:['S40.021','S40.811','S41.111','S42.301','T22.031'], elbow:['S50.01','S50.311','S51.011','S42.401','T22.021'],
     forearm:['S50.11','S50.811','S51.811','S52.91','T22.011'], wrist:['S60.211','S60.811','S61.511','S52.501','T23.071'],
@@ -139,7 +139,7 @@ test('figure lights only the body parts that have codes for the injury type',()=
   const want={contusion:'',abrasion:'',laceration:'',burn:'',puncture:'',bite:'',insect:'',foreign:'',fracture:'abdomen ear',
     sprain:'abdomen buttock ear forearm head heel lower_leg occiput thigh upper_arm',
     dislocation:'abdomen buttock ear forearm head heel lower_leg occiput thigh upper_arm',
-    crush:'buttock ear occiput scapula upper_back',amputation:'abdomen buttock heel lower_back neck occiput pelvis scapula upper_back'};
+    crush:'buttock ear occiput scapula upper_back',amputation:'abdomen buttock heel lower_back neck neck_back occiput pelvis scapula upper_back'};
   for(const [injury,none] of Object.entries(want)){
     assert.equal(parts.filter(p=>figurePrefixes(map[p][injury],injury)[0]===noMatch).sort().join(' '),none,injury);
     for(const p of parts){   // 亮的部位一定查得到，而且碼名就是這種傷型
@@ -150,6 +150,28 @@ test('figure lights only the body parts that have codes for the injury type',()=
       assert.match(hit.e.en,word,`${p}/${injury}`);
     }
   }
+});
+// 2026-12-24 前後頸分開；整份清單(不只第 1 名)都要是點到的部位與傷型
+test('figure lists stay on the clicked body part and injury type',()=>{
+  const {map,noMatch,figurePrefixes,figureQuery}=loadTraumaMap();
+  const list=(part,injury)=>{const cfg=map[part][injury],pf=figurePrefixes(cfg,injury);
+    return pf[0]===noMatch?[]:core.searchCore(INDEX,figureQuery(injury,'right',cfg.q),'all',pf).map(x=>x[1].e.en);};
+  const back=template.indexOf('>Back<');
+  assert.ok(template.indexOf('data-part="neck"')<back&&template.indexOf('data-part="neck_back"')>back);
+  for(const injury of Object.keys(map.neck_back)){
+    for(const en of list('neck_back',injury)) assert.doesNotMatch(en,/throat|larynx|trachea|thyroid|pharynx|vocal|esophag/i,injury);
+    if(!['burn','dislocation'].includes(injury)) assert.notDeepEqual(list('neck_back',injury),list('neck',injury),injury);
+  }
+  assert.match(list('neck','contusion').join(),/throat/);
+  const only={wrist:/wrist/i,ankle:/ankle/i,elbow:/elbow/i,forearm:/forearm/i,knee:/knee/i,lower_leg:/lower leg/i,shoulder:/shoulder/i,scapula:/shoulder|scapular/i,upper_arm:/upper arm/i,hand:/hand/i,foot:/foot/i};
+  for(const [part,re] of Object.entries(only)) for(const injury of ['contusion','abrasion','laceration','burn','puncture','bite','insect','foreign'])
+    for(const en of list(part,injury)) assert.match(en,re,part+'/'+injury);
+  for(const part of Object.keys(map)){
+    if(map[part].sprain) for(const en of list(part,'sprain')) assert.doesNotMatch(en,/dislocation|subluxation/i,part+'/sprain');
+    for(const en of list(part,'laceration')) assert.doesNotMatch(en,/bite|puncture/i,part+'/laceration');
+  }
+  const first=(part,injury)=>core.searchCore(INDEX,figureQuery(injury,'',map[part][injury].q),'all',figurePrefixes(map[part][injury],injury))[0][1].e.c;
+  assert.deepEqual([first('neck_back','sprain'),first('lower_back','sprain'),first('upper_back','sprain'),first('chest','dislocation')],['S13.4','S33.5','S23.3','S23.20']);
 });
 test('a body part without codes for that injury type says so instead of showing other injuries',()=>{
   const {map,noMatch,figurePrefixes}=loadTraumaMap();

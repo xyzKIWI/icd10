@@ -254,6 +254,19 @@ const TRAUMA_LAY = [
   [/第?\s*[二三四五2-5]\s*(腳|足)?趾/g, "小腳趾"],
   [/(舌頭?|牙齦|牙肉)(?=.*(撕裂|裂傷|咬|挫|擦|燙|灼))/g, "口腔"],
   [/眉毛?(?=.*(撕裂|裂傷|挫|擦|血腫))/g, "眼瞼"],
+  // 口語部位 → 官方用字
+  [/脖子/g, "頸部"],
+  [/屁股/g, "臀部"],
+  [/肚子(很|好|超|有點|一直|在)?痛/g, "腹痛"],
+  [/(頸後|後頸)部?/g, "後頸"],
+  [/肚子(?=.*(挫|擦|裂傷|刺傷|穿刺|咬|叮|燙|灼|燒|瘀))/g, "腹部"],
+  [/嘴巴(?=.*(挫|擦|裂傷|瘀))/g, "嘴唇"],
+  [/(手背|手掌心?|虎口)(?=.*(挫|擦|裂傷|刺|咬|叮|瘀))/g, "手部"],
+  [/([腳足][背掌底跟])(?=.*(挫|擦|裂傷|刺|咬|叮|瘀))/g, "足部"],
+  [/(鼠蹊|腹股溝)部?(?=.*(挫|擦|裂傷|刺傷|穿刺|瘀))/g, "腹壁"],   // 官方索引 groin → see abdomen, wall
+  [/腋下(?=.*(挫|擦|裂傷|刺|咬|叮|瘀))/g, "上臂"],          // 官方索引 axilla → see upper arm
+  [/肋骨(?=.*(挫|瘀))/g, "胸部"],
+  [/臉頰(?=.*(擦|挫|瘀))/g, "臉部"],
 ];
 // [條件(全部命中), 碼段, 英文碼名用字, 碼名必含(可省)]
 const TRAUMA_RULES = [
@@ -291,6 +304,16 @@ const TRAUMA_RULES = [
   [[/肩/, /拉傷/], ["S46"], "strain unspecified muscle shoulder upper arm", /strain/i],
   [[/頸/, /拉傷/], ["S16.1"], "strain muscle neck"],
   [[/下背|腰/, /拉傷/], ["S39.012"], "strain muscle lower back"],
+  [[/閃到腰|腰.{0,2}閃到/], ["S39.012","S33.5"], "strain muscle lower back"],
+  [[/下背|腰/, /扭傷/], ["S33.5","S33.8","S33.9"], "sprain ligaments lumbar spine"],
+  [[/背/, /扭傷/], ["S23.3","S33.5"], "sprain ligaments thoracic spine"],
+  [[/頸椎|後頸/, /扭傷/], ["S13.4","S13.8","S13.9"], "sprain ligaments cervical spine"],
+  [[/後頸/, /挫|瘀/], ["S10.8","S10.9"], "contusion other specified part neck", /contusion/i],
+  [[/後頸/, /擦/], ["S10.8","S10.9"], "abrasion other specified part neck", /abrasion/i],
+  [[/後頸/, /裂傷/], ["S11.8","S11.9"], "laceration without foreign body other specified part neck", /laceration/i],
+  [[/後頸/, /叮|蟲咬/], ["S10.8","S10.9"], "insect bite other specified part neck", /insect/i],
+  [[/肩(?!胛)/, /扭傷/], ["S43.4","S43.9"], "unspecified sprain shoulder joint", /sprain/i],
+  [[/手?腕/, /挫|瘀/], ["S60.21"], "contusion wrist"],
   [[/橈骨頭/, /半脫/], ["S53.03","S53.00"], "subluxation radial head nursemaid elbow", /subluxation|nursemaid/i],
   [[/radial head/i, /sublux/i], ["S53.03","S53.00"], "subluxation radial head nursemaid elbow", /subluxation|nursemaid/i],
   [[/[左右雙]手(?!臂|肘|腕|指)|手部/, /扭傷/], ["S63.9"], "sprain unspecified part wrist hand"],
@@ -317,6 +340,9 @@ const TRAUMA_RULES = [
   [[/眼(睛|白)?(很|好|會|發|變|充)?紅(?!腫|症|斑)|\bred eyes?\b/i], ["H11.43"], "conjunctival hyperemia"],
   [[/紅眼症/], ["H10.9","H10.3","H10.0"], "unspecified conjunctivitis"],
   [[/高血壓/, /腦(內|部|實質)?出血/], ["I61"], "nontraumatic intracerebral hemorrhage unspecified"],
+  // 沒講外傷的出血＋意識變化：「意識」二字不可把它拉到外傷碼 S06
+  [[/^(?!.*(外傷|創傷|受傷|撞|跌|摔|車禍)).*腦(內|部|實質)?出血/, /意識|昏迷/], ["I61"], "nontraumatic intracerebral hemorrhage unspecified"],
+  [[/^(?!.*(外傷|創傷|受傷|撞|跌|摔|車禍)).*顱內出血/, /意識|昏迷/], ["I62"], "nontraumatic intracranial hemorrhage unspecified"],
   [[/吸入|呼吸道|氣道/, BURN_RE, CORROSION_RE], ["T27"], "corrosion respiratory tract part unspecified", /^corrosion/i],
   [[/吸入|呼吸道|氣道/, BURN_RE], ["T27"], "burn respiratory tract part unspecified", /^burn/i],
   [[/食道/, BURN_RE, CORROSION_RE], ["T28.6"], "corrosion esophagus"],
@@ -353,10 +379,25 @@ const CELLULITIS_SITE = [
 ];
 // 腳趾沒講哪一趾：官方 Index 挫傷/擦傷/蟲咬/異物歸「較小腳趾」，撕裂/穿刺/骨折另有「未明示腳趾」碼
 const TOE_UNNAMED_RE = /^(?!.*(大|拇|姆|母|小|第).{0,2}趾).*趾/;
-const LOC_RE = /意識|昏迷|consciousness|\bloc\b/i;
-const NO_LOC_RE = /(無|沒有?|未|\bno\b|without|denie[sd])\s*.{0,4}(意識|昏迷|\bloc\b|loss (of )?consc)/i;
-// 這些診斷的「無意識喪失」是編碼條件(第 6 碼 0)，不可當成一般否定句略過；單純頭部外傷不算
-const TBI_RE = /腦震盪|腦挫傷|顱內|腦(內|部|實質)?出血|膜(下|上|外)腔?(出血|血腫)|concussion|(subdural|epidural|subarachnoid|intracerebral|intracranial) h|\b(sdh|edh|sah|ich|tbi)\b/i;
+// 意識喪失(LOC)：S06 第 6 碼由「有無、多久」決定，所以要真的讀出內容，不能只看有沒有提到
+const LOC_TERM = "(?:意識喪失|喪失意識|失去意識|昏迷(?!\\s*(?:指數|量表))|\\bi?loc\\b|\\bloss\\s+(?:of\\s+)?consciousness|\\bunconscious\\b)";
+const LOC_RE = new RegExp(LOC_TERM,"i");
+const LOC_NEG_RE = new RegExp("(?:(?<!有)無|沒有?|未(?:曾|伴有|有)?|否認|\\b(?:no|not|without|denie[sd])\\b)\\s*"
+  +"(?:[^\\s,，、。;；]{1,8}(?:或|及|和|與)|[a-z]+(?:\\s[a-z]+)?\\s+(?:or|nor|and)\\s+)?"   // 無嘔吐或意識喪失
+  +"(?:有|任何|明顯|明確|短暫|暫時性?|any|obvious|definite|clear|significant|brief|transient|\\s)*"+LOC_TERM
+  +"|"+LOC_TERM+"\\s*[:：]?\\s*(?:[(（]\\s*[-－−]\\s*[)）]|[-－−](?!\\s*\\d)|無|否|陰性|none\\b|nil\\b|negative\\b)","i");
+const LOC_UNKNOWN_RE = new RegExp(LOC_TERM+"\\s*(?:的?狀態|status)?\\s*(?:不明|不詳|不確定|未知|unknown|unclear|uncertain)|(?:不確定|不知|有無|是否|unknown|unclear)\\s*(?:有無|是否|有)?\\s*"+LOC_TERM,"i");
+const LOC_NUM = {半:.5,一:1,二:2,兩:2,三:3,四:4,五:5,六:6,十:10,十五:15,二十:20,三十:30};
+// 時間：①「5 小時 59 分」的小時 ②「5–10 分鐘」的下限 ③數字 ④單位
+const LOC_TIME = "(?:(\\d+(?:\\.\\d+)?)\\s*(?:小時|hours?|hrs?)\\s*)?(?:(\\d+(?:\\.\\d+)?)\\s*(?:[-–—~～－至到]|to)\\s*)?(\\d+(?:\\.\\d+)?|半|二十|三十|十五|十|[一二兩三四五六])\\s*個?\\s*(秒鐘?|secs?\\b|seconds?\\b|分鐘?|mins?\\b|minutes?\\b|小時|鐘頭|hours?\\b|hrs?\\b|天|日|days?\\b)";
+const LOC_STATED_RE = new RegExp("(?:[\\s,，、]|但|但是)(?:伴有|有|with\\s)\\s*"+LOC_TERM+".*$","i");   // 否定句後面另外寫明的「有意識喪失」
+const LOC_TIME_RE = new RegExp(LOC_TIME,"gi");
+const LOC_DURATION_RE = [new RegExp(LOC_TERM+"([^\\d。;；]{0,18}?)"+LOC_TIME+"(?!\\s*(?:前|後(?!\\s*(?:有|才|就|再)?(?:恢復|回復|清醒|甦醒|醒))|ago|later|prior|before))([^。;；]{0,8})","i"),
+  new RegExp("(.{0,12}?)"+LOC_TIME+"((?:以內|內|以上)?\\s*(?:的|之|of)?\\s*)"+LOC_TERM,"i")];
+const LOC_FEW_MIN_RE = /(?:數|幾|\bfew\s|\bseveral\s)\s*(?:秒|分|sec|min)/i;
+// 一定是外傷性顱內損傷的說法：這時「無意識喪失」是編碼條件，不可當成一般否定句略過(單純頭部外傷、沒講外傷的腦出血不算)
+const TBI_RE = /腦震盪|顱內損傷|intracranial injury|腦挫傷|硬腦?膜外腔?(出血|血腫)|concussion|(cerebral|brain) contusion|(epidural|extradural) ha?ema?|\bedh\b|\btbi\b|traumatic brain injury/i;
+const BLEED_RE = /顱內|腦(內|部|實質|幹)?(出血|血腫|損傷)|膜(下|上)腔?(出血|血腫)|ha?emorrhage|ha?ematoma|\b(sdh|sah|ich)\b/i;
 // 燒燙傷：一般燒燙傷只給 burn 碼；講明化學性/腐蝕才給 corrosion 碼（ICD 是兩套碼）。
 const BURN_NOT_SKIN_RE = /曬傷|sunburn|食道|咽|喉|呼吸道|吸入|胃|airway|inhal|esophag|pharyn|throat|heartburn/i;
 const BURN_DEGREE = [
@@ -571,6 +612,6 @@ const FRACTURE_CHIPS = {
 if (typeof module !== "undefined" && module.exports) {
   module.exports = { SEV_ORDER, SYN, STOP, ABBR, QUERY_REWRITES, AMBIGUOUS_ABBR, SAFETY_QUALIFIERS,
     TRAUMA_TYPE, TRAUMA_PART, TRAUMA_MAP, NAMED_BONE,
-    INJURY_NAME, CELLULITIS_RE, CELLULITIS_OTHER_RE, CELLULITIS_SITE, TOE_UNNAMED_RE, LOC_RE, NO_LOC_RE, TBI_RE, CHRONIC_RE, TRAUMA_LAY, TRAUMA_RULES, BURN_RE, CORROSION_RE, BURN_NOT_SKIN_RE, BURN_DEGREE, BURN_SITE, WOUND_KIND, WOUND_SITE, ABD_QUADRANT, FINGER_NAME, SPECIFIER, EXTRA_SKIP, PHRASE_CODE, FRACTURE_CHIPS };
+    INJURY_NAME, CELLULITIS_RE, CELLULITIS_OTHER_RE, CELLULITIS_SITE, TOE_UNNAMED_RE, LOC_RE, LOC_NEG_RE, LOC_UNKNOWN_RE, LOC_NUM, LOC_STATED_RE, LOC_FEW_MIN_RE, LOC_TIME_RE, LOC_DURATION_RE, TBI_RE, BLEED_RE, TRAUMATIC_RE, CHRONIC_RE, TRAUMA_LAY, TRAUMA_RULES, BURN_RE, CORROSION_RE, BURN_NOT_SKIN_RE, BURN_DEGREE, BURN_SITE, WOUND_KIND, WOUND_SITE, ABD_QUADRANT, FINGER_NAME, SPECIFIER, EXTRA_SKIP, PHRASE_CODE, FRACTURE_CHIPS };
   Object.assign(globalThis, module.exports);
 }

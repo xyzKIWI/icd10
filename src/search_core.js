@@ -155,6 +155,24 @@ function sideWord(q){
   return l===r?"":l?"left":"right";
 }
 // 外傷慣用語 → {q:英文碼名用字, prefixes, must}。查無規則回 null，照舊走一般搜尋。
+// 讀出意識喪失的有無與長短 → S06 第 6 碼(依優先順序)。沒提到或狀態不明＝A；講了有但沒講多久＝9
+function locDigits(q){
+  if(!LOC_RE.test(q)||LOC_UNKNOWN_RE.test(q)) return "A";
+  if(LOC_NEG_RE.test(q)) return "0";
+  if(/死亡|原因死|\bdeath\b|\bdied\b/i.test(q)) return /其他原因|other cause/i.test(q)?"8":/腦損傷|腦傷|brain injury/i.test(q)?"7":"78";
+  for(const re of LOC_DURATION_RE){
+    const m=q.match(re); if(!m) continue;
+    const near=m[1]+" "+m[6], unit=/^(秒|sec)/i.test(m[5])?1/60:/^(分|min)/i.test(m[5])?1:/^(天|日|day)/i.test(m[5])?1440:60;
+    const over=/超過|大於|多於|逾|以上|greater|more than|\bover\b|>/i.test(near), under=/少於|小於|不到|less|under|within|</i.test(near)||/^\s*[以之]?內/.test(m[6]);
+    const digit=n=>{const min=(Number(m[2])||0)*60+n*unit+(over?.1:0); return min<=30?"1":min<60?"2":min<360?"3":min<=1440?"4":"5";};
+    const n=LOC_NUM[m[4]]||Number(m[4]), d=digit(n);
+    if(under&&d!=="1"||m[3]&&digit(Number(m[3])+.01)!==d) return "9";   // 「1 小時內」「20–40 分鐘」跨了兩個區間，不替使用者猜
+    if(d!=="5") return d;
+    return /without return|(不能|無法|未|沒有)(回復|恢復)/i.test(q)?"6":/with return|回復|恢復|醒/i.test(q)?"5":"56";
+  }
+  if(LOC_FEW_MIN_RE.test(q)) return "1";
+  return /短暫|暫時|\b(brief|transient)/i.test(q)&&/腦震盪|concussion/i.test(q)?"1":"9";   // Tabular S06.0X1：Concussion with brief loss of consciousness
+}
 function traumaRule(q){
   const side=sideWord(q);
   if(CELLULITIS_RE.test(q)&&!CELLULITIS_OTHER_RE.test(q)){
@@ -387,7 +405,10 @@ function splitClinicalQuery(q){
 
 function analyzeQuery(q){
   // 保留換行給 splitClinicalQuery 當可靠分句；只壓縮同一行的水平空白。
-  const raw=canonicalText(q).replace(/\r\n?/g,"\n").replace(/[\t\f\v ]+/g," ").trim();
+  const raw=canonicalText(q).replace(/\r\n?/g,"\n").replace(/[\t\f\v ]+/g," ").trim()
+    // 腦挫傷的官方名稱本身帶「及／and」，不是兩個診斷，不拆句
+    .replace(/(大腦|小腦|腦幹)挫傷(?:及|[,，、])\s*(撕?裂傷)(?:及(出血))?/g,"$1挫傷$2$3")
+    .replace(/contusion(?: and|,) laceration(?:,? and hemorrhage)? of (?=(?:right |left )?(?:cereb|brain ?stem))/gi,m=>m.replace(/,| and/g,""));
   if(!raw) return {queries:[],warnings:[],blocked:false};
   const warnings=[];
   for(const [abbr,msg] of Object.entries(AMBIGUOUS_ABBR)){
@@ -397,6 +418,16 @@ function analyzeQuery(q){
   const clauses=splitClinicalQuery(raw);
   const active=[];
   for(let clause of clauses){
+    // 「腦震盪，否認意識喪失」等：無意識喪失是 S06 的編碼條件，先取出來，最後再用官方用語接回去，免得被當成一般否定句
+    const noLoc=LOC_NEG_RE.test(clause)&&!LOC_UNKNOWN_RE.test(clause)&&(TBI_RE.test(clause)||TRAUMATIC_RE.test(clause)&&BLEED_RE.test(clause));
+    if(noLoc){
+      const m=clause.match(new RegExp("[,，、]?\\s*(?:"+LOC_NEG_RE.source+")","i"));
+      const pre=clause.slice(0,m.index).trim(), post=clause.slice(m.index+m[0].length).replace(/^[\s,，、]+/,"");
+      // 「腦震盪 無意識喪失，右前臂擦傷」：後面是另一個診斷，拆成下一組；就醫階段(initial encounter 等)則留在原句
+      const splitOff=post&&(TBI_RE.test(pre)||BLEED_RE.test(pre))&&!/^(?:initial|subsequent|sequela|初期|後續|後遺)/i.test(post);
+      if(splitOff) clauses.push(post);
+      clause=(splitOff?pre:pre+" "+post).replace(/\s+/g," ").trim();
+    }
     let low=clause.toLowerCase().trim();
     const negEn=/^(?:no\b|denies?\b|denied\b|negative\s+for\b|(?:no|without)\s+evidence\s+of\b|absence\s+of\b|ruled?\s+out\b|r\s*\/\s*o\b|exclude(?:d)?\b)/i;
     const uncertainEn=/^(?:possible|possibly|probable|probably|suspected?|suspicious\s+for|concern\s+for|consider|likely|may\s+be|could\s+be|query)\b/i;
@@ -407,21 +438,20 @@ function analyzeQuery(q){
     const negAnywhere=/\b(?:denies?|denied|negative\s+for|(?:no|without)\s+evidence\s+of|absence\s+of|ruled?\s+out)\b/i;
     const negZhAnywhere=/(?:否認|否定|未見|未發現|已排除|排除)/;
     // 只在逗號後明確另起否定/不確定 assertion 時保留前段；一般 ICD 描述中的逗號不拆。
-    const locKept=m=>LOC_RE.test(m[2])&&TBI_RE.test(m[1]);   // 腦震盪等的「無意識喪失」是編碼條件，不略過
     const scoped=clause.match(/^(.*?)[,，]\s*(.+)$/);
     if(scoped&&scoped[1].trim()){
       const tail=scoped[2].trim(), tailLow=tail.toLowerCase();
       if(uncertainEn.test(tailLow)||uncertainZh.test(tail)){
         clause=scoped[1].trim(); low=clause.toLowerCase();
         warnings.push("已略過逗號後的不確定診斷：「"+tail+"」；請確認為確診後再查碼。");
-      }else if((negEn.test(tailLow)||negZh.test(tail))&&!locKept(scoped)){
+      }else if(negEn.test(tailLow)||negZh.test(tail)){
         clause=scoped[1].trim(); low=clause.toLowerCase();
         warnings.push("已略過逗號後的否定診斷：「"+tail+"」。");
       }
     }
     // assertion scope 截短後需重新判斷；例如「CP, no fever」不可把 CP 當確診放行。
     const bareAbbr=low.replace(/[^a-z0-9]/g,"");
-    if(BLOCKING_AMBIGUOUS_ABBR.has(bareAbbr)){
+    if(BLOCKING_AMBIGUOUS_ABBR.has(bareAbbr)&&!TBI_RE.test(clause)){
       if(AMBIGUOUS_ABBR[bareAbbr]) warnings.push(AMBIGUOUS_ABBR[bareAbbr]);
       warnings.push("單獨縮寫 "+clause.trim()+" 無法安全判定，請輸入完整診斷名稱。");
       continue;
@@ -438,25 +468,25 @@ function analyzeQuery(q){
     // 句中否定：保留否定詞前的確診/症狀，捨棄後段；ICD 常見的 without qualifier 則完整保留。
     let cut=clause.match(/^(.*?)(?:\s+|[,，]\s*)(?:no\b|denies?\b|negative\s+for\b|(?:no|without)\s+evidence\s+of\b)(.+)$/i);
     if(cut && cut[1].trim()){
-      if(!locKept(cut)){
-        clause=cut[1].trim();
-        warnings.push("已略過句中的否定內容：「"+cut[2].trim()+"」。");
-      }
+      clause=cut[1].trim();
+      warnings.push("已略過句中的否定內容：「"+cut[2].trim()+"」。");
     }else{
       cut=clause.match(/^(.*?)(?:[,，]\s*|\s+)(?:無|否認|未見|未發現|排除)(.+)$/);
-      if(cut && cut[1].trim() && !locKept(cut)){
-        clause=cut[1].trim();
-        warnings.push("已略過句中的否定內容：「"+cut[2].trim()+"」。");
+      if(cut && cut[1].trim()){
+        const stated=TBI_RE.test(cut[1])?(cut[2].match(LOC_STATED_RE)||[""])[0]:"";   // 「腦震盪 無骨折 有意識喪失」
+        clause=cut[1].trim()+stated;
+        warnings.push("已略過句中的否定內容：「"+cut[2].slice(0,cut[2].length-stated.length).trim()+"」。");
       }
     }
     if(!(cut && cut[1] && clause===cut[1].trim())){
-      const keepWithout=/\bwithout\s+(?:loss\s+of\s+consciousness|coma|complications?|angina(?:\s+pectoris)?|bleeding|perforation|obstruction|esophagitis|hypoxia|hypercapnia|status\s+epilepticus|foreign\s+body|nail\s+damage|heart\s+failure|acute\s+cor\s+pulmonale)\b/i;
+      const keepWithout=/\bwithout\s+(?:loss\s+of\s+consciousness|return\s+to|coma|complications?|angina(?:\s+pectoris)?|bleeding|perforation|obstruction|esophagitis|hypoxia|hypercapnia|status\s+epilepticus|foreign\s+body|nail\s+damage|heart\s+failure|acute\s+cor\s+pulmonale)\b/i;
       cut=clause.match(/^(.*?)\s+without\s+(.+)$/i);
       if(cut && cut[1].trim() && !keepWithout.test(clause)){
         clause=cut[1].trim();
         warnings.push("已略過句中的否定內容：「"+cut[2].trim()+"」。");
       }
     }
+    if(clause&&noLoc) clause+=" without loss of consciousness";
     if(clause) active.push(...expandBilateralInjury(clause));
   }
   const queries=uniqueStrings(active);
@@ -604,7 +634,9 @@ function itemHasRecognizedBone(item,groups){
 
 // prefixes：可選的 ICD 碼段白名單（小人圖用）。給了就「硬過濾」只留這些碼段，
 // 且查無時不 fallback 全域（防錯碼）。文字 q 仍負責在白名單內排序（如 back/chest 細分）。
-function searchCore(IDX,q,scope,prefixes){
+function searchCore(IDX,q,scope,prefixes,loc=locDigits(q)){
+  if(/[1-6]/.test(loc)) q=q.replace(LOC_TIME_RE," ");   // 時間長短已讀成第 6 碼，數字與單位不再拿去比對碼名
+  if(TBI_RE.test(q)) q=q.replace(/昏迷(?!\s*(?:指數|量表))/g,"意識喪失");   // 腦震盪＋昏迷：找 S06，不是 R40.2 昏迷
   const explicitPf = (prefixes && prefixes.length) ? prefixes : null;   // 小人圖點擊傳入
   q=canonicalText(q);
   // 防呆：即使呼叫端忘了先 analyzeQuery，否定/不確定診斷也不回可複製碼；
@@ -629,8 +661,7 @@ function searchCore(IDX,q,scope,prefixes){
   // 外傷語意層：打字命中「傷型+部位」→ 套碼段白名單(同小人圖硬過濾)。小人圖點擊(explicitPf)優先。
   const rule = explicitPf ? null : traumaRule(q);
   if(rule){
-    if(LOC_RE.test(q)&&rule.prefixes.every(p=>p.startsWith("S06"))) rule.q+=NO_LOC_RE.test(q)?" without loss consciousness":" with loss consciousness unspecified duration";
-    const hit=searchCore(IDX,rule.q,scope,narrowPrefixes(IDX,rule.prefixes,rule.must));
+    const hit=searchCore(IDX,rule.q,scope,narrowPrefixes(IDX,rule.prefixes,rule.must),loc);
     if(hit.length) return hit;
   }
   const parsed = explicitPf ? null : traumaParse(q);
@@ -672,12 +703,15 @@ function searchCore(IDX,q,scope,prefixes){
       || (b[1].unspec?1:0)-(a[1].unspec?1:0) || (a[2]||0)-(b[2]||0)
       || injuryOther(a[1])-injuryOther(b[1])   // 外傷碼沒講型別時「未明示」先於「其他特定」
       || a[1].e.c.length-b[1].e.c.length || a[1].e.c.localeCompare(b[1].e.c));
-    // 顱內損傷沒講意識狀態：官方 NOS 歸「意識喪失狀態不詳」(Tabular S06.5XA 等)，同一組裡排到「伴有意識喪失」前面
+    // 顱內損傷：同一組(前 5 碼相同)裡，把符合意識狀態的碼排到組內最前面；沒提到＝官方 NOS＝A(Tabular S06.5XA 等)
     if(hasText){
-      const loc=!LOC_RE.test(q)?"A":NO_LOC_RE.test(q)?"0":"9";
-      for(const nos of res.filter(r=>/^S06\./.test(r[1].e.c)&&r[1].e.c.endsWith(loc)&&r[1].hay.includes("consciousness"))){
-        const from=res.indexOf(nos), to=res.findIndex(r=>r[1].e.c.slice(0,-1)===nos[1].e.c.slice(0,-1));
-        if(to<from) res.splice(to,0,...res.splice(from,1));
+      const groups={};
+      for(const r of res) if(/^S06\..{3}$/.test(r[1].e.c)&&r[1].hay.includes("consciousness")) (groups[r[1].e.c.slice(0,-1)]||=[]).push(r);
+      for(const group of Object.values(groups)){
+        const pick=d=>[...d].map(x=>group.find(r=>r[1].e.c.endsWith(x))).filter(Boolean);
+        let first=pick(loc); if(!first.length&&/[2-8]/.test(loc)) first=pick("9");   // 腦震盪沒有超過 30 分鐘的碼
+        const rest=group.filter(r=>!first.includes(r)), at=group.map(r=>res.indexOf(r)).sort((a,b)=>a-b);
+        [...first,...rest].forEach((r,k)=>{res[at[k]]=r;});
       }
     }
     return res;

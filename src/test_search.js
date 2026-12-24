@@ -338,8 +338,43 @@ function prefixGuard(){
 }
 
 // 2026-12-24：外傷慣用語第 1 名守門(逐句對官方碼表核過；修正前這些第 1 名給錯碼)
+// 2026-12-24 意識喪失的有無與長短：照網頁流程先 analyzeQuery 再搜尋，第 1 名必須是該碼（S06 第 6 碼）
+function locGuard(){
+  const want=[
+    ["腦震盪 意識喪失 10 分鐘","S06.0X1"],["腦震盪 意識喪失 30 分鐘以內","S06.0X1"],["腦震盪 短暫意識喪失","S06.0X1"],["concussion LOC 5 min","S06.0X1"],["腦震盪 昏迷 30 秒","S06.0X1"],["腦震盪 昏迷約 5-10 分鐘","S06.0X1"],["腦震盪 昏迷數分鐘","S06.0X1"],
+    ["腦震盪 昏迷指數15","S06.0XA"],["腦震盪 昏迷","S06.0X9"],["腦震盪 無明顯意識喪失","S06.0X0"],["腦震盪 無嘔吐或意識喪失","S06.0X0"],["concussion no vomiting, no LOC","S06.0X0"],["concussion LOC negative","S06.0X0"],
+    ["外傷性硬膜下出血 意識喪失 30-59 分鐘","S06.5X2"],["外傷性硬膜下出血 意識喪失 20-40 分鐘","S06.5X9"],["外傷性硬膜下出血 昏迷 三天 未恢復","S06.5X6"],
+    ["concussion with loss of consciousness of 30 minutes or less","S06.0X1"],["腦震盪 意識喪失 45 分鐘","S06.0X9"],["腦震盪 意識喪失","S06.0X9"],["腦震盪 LOC (+)","S06.0X9"],
+    ["2 小時前跌倒 腦震盪 意識喪失","S06.0X9"],["腦震盪 有意識喪失，時間不明","S06.0X9"],["腦震盪 無骨折 有意識喪失","S06.0X9"],
+    ["腦震盪","S06.0XA"],["concussion LOC unknown","S06.0XA"],["腦震盪 意識喪失狀態不明","S06.0XA"],["腦震盪 不確定有無意識喪失","S06.0XA"],["腦震盪 意識清楚","S06.0XA"],
+    ["腦震盪，否認意識喪失","S06.0X0"],["concussion, denies LOC","S06.0X0"],["沒有意識喪失的腦震盪","S06.0X0"],["腦震盪，沒有昏迷","S06.0X0"],["腦震盪 LOC(-)","S06.0X0"],
+    ["腦震盪，無意識喪失，無嘔吐","S06.0X0"],["腦挫傷 無意識喪失","S06.330"],["顱內損傷，無意識喪失","S06.9X0"],
+    ["traumatic SDH LOC < 30 min","S06.5X1"],["外傷性硬膜下出血 意識喪失 5 分鐘，2 小時後嘔吐","S06.5X1"],["外傷性蜘蛛膜下腔出血 意識喪失 45 分鐘","S06.6X2"],
+    ["外傷性硬膜下出血 意識喪失 2 小時","S06.5X3"],["traumatic SAH LOC 2 hours","S06.6X3"],["顱內損傷，伴有1小時-5小時59分鐘意識喪失","S06.9X3"],
+    ["外傷性硬膜下出血 意識喪失 6 小時至 24 小時","S06.5X4"],["外傷性硬膜下出血 昏迷 2 天後恢復","S06.5X5"],["創傷性硬腦膜下出血，伴有超過24小時意識喪失，不能回復到先前之意識狀態","S06.5X6"],
+    ["外傷性顱內出血 意識喪失 1 小時內","S06.9X9"],["外傷性腦出血 無意識喪失","S06.360"],["小腦挫傷，裂傷及出血，伴有期間長短未明之意識喪失","S06.379"],
+    ["Contusion and laceration of right cerebrum without loss of consciousness","S06.310"],
+    // 沒講外傷的出血不可被意識狀態拉去外傷碼
+    ["SAH, no LOC","I60.9"],["ICH no LOC","I61.9"],["硬膜下出血 無意識喪失","I62.00"],["non traumatic SAH no LOC","I60.9"],["高血壓性腦出血 意識喪失","I61.9"],["腦出血 意識不清","I61.9"],
+    ["頭部外傷 無意識喪失","S09.90"],
+  ];
+  const bad=[];
+  for(const [q,c] of want){
+    const a=C.analyzeQuery(q), top=a.queries.length?(C.searchCore(IDX,a.queries[0],"all")[0]||[])[1]:null;
+    if(!top||!top.e.c.startsWith(c)) bad.push(q+" → "+(top?top.e.c:"無結果")+"（應為 "+c+"）");
+  }
+  const two=C.analyzeQuery("腦震盪 無意識喪失，右前臂擦傷").queries.map(q=>(C.searchCore(IDX,q,"all")[0]||[])[1]?.e.c).join();
+  if(two!=="S06.0X0,S50.819"&&two!=="S06.0X0,S50.811") bad.push("腦震盪 無意識喪失，右前臂擦傷 → "+two);
+  if(!C.analyzeQuery("疑似腦震盪 無意識喪失").blocked) bad.push("疑似腦震盪 無意識喪失 應擋下");
+  console.log(`意識喪失第 6 碼：${want.length+2-bad.length}/${want.length+2}`); bad.forEach(b=>console.log("  ❌ "+b));
+  return !bad.length;
+}
 function traumaTop1Guard(){
   const want=[
+    ["脖子撕裂傷","S11.91"],["脖子挫傷","S10.93"],["脖子燙傷","T20.07"],["後頸擦傷","S10.81"],["頸後撕裂傷","S11.81"],["後頸蟲咬","S10.86"],["後頸扭傷","S13.4"],
+    ["下背扭傷","S33.5"],["腰扭傷","S33.5"],["閃到腰","S39.012"],["上背扭傷","S23.3"],["肩膀扭傷","S43.40"],["右腕挫傷","S60.211"],["肋骨挫傷","S20.21"],
+    ["屁股挫傷","S30.0"],["屁股撕裂傷","S31.80"],["肚子挫傷","S30.1"],["肚子痛","R10.9"],["嘴巴撕裂傷","S01.51"],["臉頰擦傷","S00.81"],["臉頰撕裂傷","S01.41"],["鼠蹊部撕裂傷","S31.11"],["右腋下撕裂傷","S41.111"],
+    ["右手背撕裂傷","S61.411"],["虎口撕裂傷","S61.41"],["手背擦傷","S60.51"],["右手背燙傷","T23.061"],["腳背挫傷","S90.3"],["腳底撕裂傷","S91.31"],["右腳跟撕裂傷","S91.311"],
     ["右前臂擦傷","S50.811"],["右膝擦挫傷","S80.01"],["頭皮血腫","S00.03"],["右眼挫傷","S00.11"],["腹部擦傷","S30.811"],["臀部擦傷","S30.810"],
     ["右眼角膜擦傷","S05.01"],["眼球破裂","S05.30"],["眼內異物","S05.50"],["右眼異物","T15.91"],["耳朵異物","T16"],["鼻子異物","T17.1"],["口腔異物","T18.0"],
     ["外傷性硬膜下出血","S06.5X"],["外傷性蜘蛛膜下出血","S06.6X"],["外傷性腦出血","S06.36"],["硬膜外出血 外傷","S06.4X"],
@@ -394,6 +429,7 @@ const t0=Date.now(); const N=20;
 for(let i=0;i<N;i++) for(const q of qs) C.searchCore(IDX,q,"all");
 const ms=(Date.now()-t0)/(N*qs.length);
 const guardOk = polarityGuard();
+const locOk = locGuard();
 const fingerOk = fingerGuard();
 const midOk = middleFingerGuard();
 const latOk = lateralityGuard();
@@ -401,4 +437,4 @@ const prefixOk = prefixGuard();
 const chipsOk = chipsGuard();
 const traumaOk = traumaTop1Guard();
 console.log(`=== ${pass}/${cases.length} 通過 ｜ 平均單次查詢 ${ms.toFixed(1)} ms（${IDX.length} 條目）===`);
-process.exit(pass===cases.length && guardOk && fingerOk && midOk && latOk && prefixOk && chipsOk && traumaOk?0:1);
+process.exit(pass===cases.length && guardOk && fingerOk && midOk && latOk && prefixOk && chipsOk && traumaOk && locOk?0:1);

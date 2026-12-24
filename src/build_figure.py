@@ -6,7 +6,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 TPL = ROOT/"src"/"template.html"
 
-NAME = {"head":"頭部","neck":"頸部","chest":"胸部","abdomen":"腹部","hip":"髖部","pelvis":"骨盆",
+NAME = {"head":"頭部","neck":"前頸","neck_back":"後頸","chest":"胸部","abdomen":"腹部","hip":"髖部","pelvis":"骨盆",
  "shoulder":"肩部","upper_arm":"上臂","elbow":"肘部","forearm":"前臂","wrist":"手腕","hand":"手部",
  "thigh":"大腿","knee":"膝部","lower_leg":"小腿","ankle":"腳踝","foot":"足部","heel":"腳跟",
  "face":"臉部","ear":"耳",
