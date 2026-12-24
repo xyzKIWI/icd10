@@ -583,27 +583,27 @@ document.querySelectorAll(".scope button").forEach(b=>b.onclick=()=>{autoScoped=
 const INJURY_LABEL={laceration:"撕裂傷",contusion:"挫傷",fracture:"骨折",sprain:"扭傷",abrasion:"擦傷",burn:"燒燙傷"};
 const SIDE_LABEL={auto:"自動側別",none:"未指定側別",left:"左側",right:"右側",bilateral:"雙側"};
 const PART_SORT_TEXT={
-  head:"head scalp",scalp:"scalp",forehead:"forehead other part head",face:"face",eye:"eye orbit",nose:"nose",ear:"ear",mouth_lip:"lip oral cavity tooth",jaw:"mandible jaw",occiput:"occiput scalp",neck:"neck",
+  head:"head scalp",scalp:"scalp",forehead:"forehead other part head",face:"face",eye:"eye orbit",nose:"nose",ear:"ear",mouth_lip:"lip",oral:"oral cavity tooth",eyeball:"eyeball",jaw:"mandible jaw",occiput:"occiput scalp",neck:"neck",
   chest:"chest",chest_front:"front wall thorax breast",chest_back:"back wall thorax",
   abdomen:"abdomen pelvis",abdomen_front:"abdominal wall",
   back_upper:"thoracic back",upper_back:"upper back thoracic back",thoracic_spine:"thoracic spine spinal cord",
   back_lower:"low back lumbar",lower_back:"lower back lumbar sacrum coccyx",hip:"hip thigh",buttock:"buttock",
   scapula:"scapula shoulder",achilles:"achilles tendon",
-  shoulder:"shoulder",upper_arm:"upper arm",elbow:"elbow",forearm:"forearm",wrist:"wrist",hand:"hand",palm:"metacarpal palm hand",thumb:"thumb",fingers:"finger phalanx",
+  shoulder:"shoulder",upper_arm:"upper arm",elbow:"elbow",forearm:"forearm",wrist:"wrist",hand:"hand",palm:"metacarpal palm hand",thumb:"thumb",index_finger:"index finger",middle_finger:"middle finger",ring_finger:"ring finger",little_finger:"little finger",fingers:"unspecified finger",
   thigh:"thigh",knee:"knee",lower_leg:"lower leg",ankle:"ankle",foot:"foot",heel:"calcaneus heel achilles",great_toe:"great toe",lesser_toes:"lesser toe"
 };
 const PART_LABEL={
-  head:"頭部",scalp:"頭皮",forehead:"額頭",face:"臉部",eye:"眼/眼眶",nose:"鼻部",ear:"耳部",mouth_lip:"口唇/口腔",jaw:"下巴/下顎",occiput:"後腦/枕部",neck:"頸部",
+  head:"頭部",scalp:"頭皮",forehead:"額頭",face:"臉部",eye:"眼皮/眼周",eyeball:"眼球",nose:"鼻部",ear:"耳部",mouth_lip:"嘴唇",oral:"口腔/牙齒",jaw:"下巴/下顎",occiput:"後腦/枕部",neck:"頸部",
   chest:"胸部",chest_front:"前胸壁/乳房",chest_back:"後胸壁",
   abdomen:"腹部",abdomen_front:"前腹壁",
   back_upper:"上背/胸背",upper_back:"上背/胸背",thoracic_spine:"胸椎/胸髓",
   back_lower:"下背/腰背",lower_back:"下背/腰",hip:"髖部",buttock:"臀部",
   scapula:"肩胛",achilles:"跟腱",
-  shoulder:"肩部",upper_arm:"上臂",elbow:"肘部",forearm:"前臂",wrist:"手腕",hand:"手部",palm:"手掌/掌骨",thumb:"拇指",fingers:"其他手指",
+  shoulder:"肩部",upper_arm:"上臂",elbow:"肘部",forearm:"前臂",wrist:"手腕",hand:"手部",palm:"手掌/掌骨",thumb:"拇指",index_finger:"食指",middle_finger:"中指",ring_finger:"無名指",little_finger:"小指",fingers:"手指（未分指）",
   thigh:"大腿",knee:"膝部",lower_leg:"小腿",ankle:"踝部",foot:"足背/足掌",heel:"腳跟",great_toe:"大腳趾",lesser_toes:"其他腳趾"
 };
-function injuryEntry(prefixes,q){
-  return {prefixes:Array.isArray(prefixes)?prefixes:[prefixes],q:q||""};
+function injuryEntry(prefixes,q,name){   // name：碼名必含的字(如 index finger)，同碼段裝多個部位時用
+  return {prefixes:Array.isArray(prefixes)?prefixes:[prefixes],q:q||"",name};
 }
 const NO_MATCH_PREFIX="__NO_MATCH__";
 function noEntry(q){ return injuryEntry(NO_MATCH_PREFIX,q||""); }
@@ -616,6 +616,20 @@ function injuryMap(superficial,openWound,fracture,sprain,q,fractureQ){
     fracture:mk(fracture,fractureQ),   // fractureQ 可選：讓骨折用專屬排序詞(如前胸壁優先肋骨而非胸骨)
     sprain:mk(sprain),
   };
+}
+function fingerMap(name,re){   // 食中無名小指共用碼段，靠碼名分指
+  const only=re||new RegExp(name,"i");
+  return {
+    abrasion:injuryEntry("S60.4",name,only),
+    contusion:injuryEntry(["S60.0","S60.1"],name,only),
+    laceration:injuryEntry(["S61.2","S61.3"],name,only),
+    fracture:injuryEntry("S62.6",name+" unspecified phalanx",only),
+    sprain:injuryEntry("S63.6",name,only)
+  };
+}
+// 小人圖實際要用的碼：碼段 ∩ 碼名符合傷型(挫/擦共用碼段) ∩ 碼名符合部位
+function figurePrefixes(cfg,injury){
+  return cfg ? narrowPrefixes(IDX,cfg.prefixes,[INJURY_NAME[injury],cfg.name].filter(Boolean)) : null;
 }
 const ANATOMICAL_MAP={
   head:injuryMap("S00.0","S01.0","S02.0",NO_MATCH_PREFIX,"head scalp"),   // 頭皮無扭傷
@@ -635,11 +649,18 @@ const ANATOMICAL_MAP={
   },
   face:injuryMap("S00.8","S01.8",["S02.2","S02.3","S02.4","S02.5","S02.6","S02.8"],"S03","face other part head"),   // 臉→S01.8 其他頭部(含S01.82),頭皮 S01.0 歸 head
   eye:{
-    abrasion:injuryEntry(["S00.1","S05"],"eye eyelid orbit"),
-    contusion:injuryEntry(["S00.1","S05"],"eye eyelid orbit"),
-    laceration:injuryEntry(["S01.1","S05"],"eye eyelid orbit"),
+    abrasion:injuryEntry("S00.2","eyelid periocular"),
+    contusion:injuryEntry("S00.1","eyelid periocular"),
+    laceration:injuryEntry("S01.1","eyelid periocular"),
     fracture:injuryEntry("S02.3","orbit orbital floor"),
     sprain:noEntry("eye orbit")
+  },
+  eyeball:{
+    abrasion:injuryEntry("S05.0","corneal abrasion"),
+    contusion:injuryEntry("S05.1","eyeball orbital tissues"),
+    laceration:injuryEntry(["S05.2","S05.3","S05.4","S05.5","S05.6"],"ocular without prolapse"),
+    fracture:noEntry("eyeball"),
+    sprain:noEntry("eyeball")
   },
   nose:{
     abrasion:injuryEntry("S00.3","nose"),
@@ -656,11 +677,18 @@ const ANATOMICAL_MAP={
     sprain:noEntry("ear")
   },
   mouth_lip:{
-    abrasion:injuryEntry("S00.5","lip oral cavity"),
-    contusion:injuryEntry("S00.5","lip oral cavity"),
-    laceration:injuryEntry("S01.5","lip oral cavity"),
+    abrasion:injuryEntry("S00.5","lip",/\blip\b/i),
+    contusion:injuryEntry("S00.5","lip",/\blip\b/i),
+    laceration:injuryEntry("S01.5","lip",/\blip\b/i),
+    fracture:noEntry("lip"),
+    sprain:noEntry("lip")
+  },
+  oral:{
+    abrasion:injuryEntry("S00.5","oral cavity",/oral cavity/i),
+    contusion:injuryEntry("S00.5","oral cavity",/oral cavity/i),
+    laceration:injuryEntry("S01.5","oral cavity",/oral cavity/i),
     fracture:injuryEntry("S02.5","tooth teeth"),
-    sprain:noEntry("lip mouth")
+    sprain:noEntry("mouth")
   },
   jaw:{
     abrasion:injuryEntry("S00.8","chin jaw"),
@@ -674,8 +702,8 @@ const ANATOMICAL_MAP={
   chest:injuryMap(["S20.0","S20.1","S20.21","S20.3"],["S21.0","S21.1","S21.3"],["S22.2","S22.3","S22.4","S22.5"],"S23","front wall thorax breast","rib thorax"),   // 骨折優先肋骨(S22.3)非胸骨
   chest_front:injuryMap(["S20.0","S20.1","S20.21","S20.3"],["S21.0","S21.1","S21.3"],["S22.2","S22.3","S22.4","S22.5"],"S23","front wall thorax breast","rib thorax"),
   chest_back:injuryMap(["S20.22","S20.4"],["S21.2","S21.4"],["S22.3","S22.4","S22.5"],"S23","back wall thorax rib"),
-  abdomen:injuryMap("S30.1","S31.1","S32","S33","abdominal wall"),
-  abdomen_front:injuryMap("S30.1","S31.1","S32","S33","abdominal wall"),
+  abdomen:injuryMap(["S30.1","S30.811"],"S31.1","S32","S33","abdominal wall","unspecified parts lumbosacral spine pelvis"),
+  abdomen_front:injuryMap(["S30.1","S30.811"],"S31.1","S32","S33","abdominal wall","unspecified parts lumbosacral spine pelvis"),
   back_upper:injuryMap("S20","S21","S22","S23","thoracic back"),
   upper_back:injuryMap(["S20.22","S20.4"],["S21.2","S21.4"],"S22","S23","upper back thoracic back"),
   thoracic_spine:{
@@ -686,8 +714,8 @@ const ANATOMICAL_MAP={
     sprain:injuryEntry("S23","thoracic spine")
   },
   back_lower:injuryMap("S30","S31","S32","S33","low back lumbar"),
-  lower_back:injuryMap("S30.0","S31.0",["S32.0","S32.1","S32.2"],"S33","lower back lumbar sacrum coccyx"),
-  buttock:injuryMap("S30.0","S31.8","S32","S33","buttock pelvis"),
+  lower_back:injuryMap(["S30.0","S30.810"],"S31.0",["S32.0","S32.1","S32.2"],"S33","lower back lumbar sacrum coccyx"),
+  buttock:injuryMap(["S30.0","S30.810"],"S31.8","S32","S33","buttock pelvis"),
   scapula:injuryMap("S40","S41","S42.1","S43.31","scapula shoulder"),
   shoulder:injuryMap("S40","S41","S42","S43","shoulder"),
   upper_arm:injuryMap("S40","S41","S42","S43","upper arm"),
@@ -709,23 +737,21 @@ const ANATOMICAL_MAP={
     fracture:injuryEntry("S62.5","thumb phalanx"),
     sprain:injuryEntry("S63.6","thumb")
   },
-  fingers:{
-    abrasion:injuryEntry("S60.4","finger"),
-    contusion:injuryEntry(["S60.0","S60.1"],"finger"),
-    laceration:injuryEntry(["S61.2","S61.3"],"finger"),
-    fracture:injuryEntry("S62.6","finger phalanx"),
-    sprain:injuryEntry("S63.6","finger")
-  },
-  hip:injuryMap("S70","S71","S72","S73","hip thigh"),
-  pelvis:injuryMap("S30.0","S31.0",["S32.1","S32.2","S32.3","S32.4","S32.5","S32.6","S32.7","S32.8","S32.9"],"S33","pelvis pelvic ring sacrum coccyx pubis"),   // 骨盆環(排除 S32.0 腰椎),與 hip/股骨 S70-73 區隔
-  thigh:injuryMap("S70","S71","S72","S73","thigh"),
+  index_finger:fingerMap("index finger"),
+  middle_finger:fingerMap("middle finger"),
+  ring_finger:fingerMap("ring finger"),
+  little_finger:fingerMap("little finger"),
+  fingers:fingerMap("unspecified finger"),
+  hip:injuryMap(["S70.0","S70.2"],"S71.0",["S72.0","S72.1","S72.2"],"S73","hip","unspecified part neck femur"),   // 骨折：官方索引 hip→股骨頸
+  pelvis:injuryMap(["S30.0","S30.810"],"S31.0",["S32.1","S32.2","S32.3","S32.4","S32.5","S32.6","S32.7","S32.8","S32.9"],"S33","pelvis pelvic ring sacrum coccyx pubis","unspecified parts lumbosacral spine pelvis"),   // 骨盆環(排除 S32.0 腰椎),與 hip/股骨 S70-73 區隔
+  thigh:injuryMap(["S70.1","S70.3"],"S71.1","S72","S73","thigh"),
   knee:injuryMap("S80","S81",["S82.0","S82.1","S72.4"],"S83","knee","knee patella"),   // +S82.1 脛骨近端/S72.4 股骨遠端;sprain 放寬 S83
   lower_leg:injuryMap("S80","S81","S82","S83","lower leg"),
   achilles:injuryMap("S86.0","S86.0","S86.0","S86.0","achilles tendon"),
   ankle:injuryMap("S90","S91",["S82.5","S82.6","S82.8"],"S93","ankle malleolus"),   // 骨折=內/外踝(S82),非 S92 足骨
   foot:injuryMap("S90","S91","S92","S93","foot"),
   heel:{
-    abrasion:injuryEntry("S90.3","heel foot"),
+    abrasion:injuryEntry("S90.8","heel foot"),
     contusion:injuryEntry("S90.3","heel foot"),
     laceration:injuryEntry("S91.3","heel foot"),
     fracture:injuryEntry("S92.0","calcaneus heel"),
@@ -747,49 +773,51 @@ const ANATOMICAL_MAP={
   },
 };
 function addBurn(part,prefixes,q){
-  ANATOMICAL_MAP[part].burn={prefixes:Array.isArray(prefixes)?prefixes:[prefixes],q};
+  ANATOMICAL_MAP[part].burn=injuryEntry(prefixes,q+" unspecified degree");
 }
 addBurn("head","T20","head scalp");
 addBurn("scalp","T20","head scalp");
 addBurn("forehead","T20","forehead cheek");
-addBurn("face","T20","face");
-addBurn("eye","T26","eye");
+addBurn("face","T20","head face neck unspecified site");
+addBurn("eye",["T26.0","T26.5"],"eyelid");
+addBurn("eyeball",["T26.1","T26.2","T26.3","T26.4","T26.6","T26.7","T26.8","T26.9"],"eye");
 addBurn("nose","T20","nose");
 addBurn("ear","T20","ear");
-addBurn("mouth_lip","T28","mouth pharynx");
-addBurn("jaw","T20","face jaw");
+addBurn("mouth_lip","T20","lip");
+addBurn("oral",["T28.0","T28.5"],"mouth pharynx");
+addBurn("jaw","T20","chin");
 addBurn("occiput","T20","head scalp");
 addBurn("neck","T20","neck");
-addBurn("chest","T21","chest abdomen");
-addBurn("chest_front","T21","chest abdomen");
-addBurn("chest_back","T21","back buttock");
-addBurn("abdomen","T21","chest abdomen");
-addBurn("abdomen_front","T21","chest abdomen");
-addBurn("pelvis","T21","genitalia groin");
-addBurn("back_upper","T21","back buttock");
-addBurn("upper_back","T21","back buttock");
-addBurn("thoracic_spine","T21","back buttock");
-addBurn("back_lower","T21","back buttock");
-addBurn("lower_back","T21","back buttock");
-addBurn("buttock","T21","back buttock");
-addBurn("scapula","T21","back buttock");
-addBurn("shoulder","T22","shoulder upper arm");
+addBurn("chest","T21","chest wall");
+addBurn("chest_front","T21","chest wall");
+addBurn("chest_back","T21","upper back");
+addBurn("abdomen","T21","abdominal wall");
+addBurn("abdomen_front","T21","abdominal wall");
+addBurn("pelvis","T21","abdominal wall genital region");
+addBurn("back_upper","T21","upper back");
+addBurn("upper_back","T21","upper back");
+addBurn("thoracic_spine","T21","upper back");
+addBurn("back_lower","T21","lower back");
+addBurn("lower_back","T21","lower back");
+addBurn("buttock","T21","buttock");
+addBurn("scapula","T22","scapular region");
+addBurn("shoulder","T22","shoulder");
 addBurn("upper_arm","T22","upper arm");
-addBurn("elbow","T22","elbow forearm");
+addBurn("elbow","T22","elbow");
 addBurn("forearm","T22","forearm");
-addBurn("wrist","T23","wrist hand");
-addBurn("hand","T23","hand");
-addBurn("palm","T23","palm hand");
+addBurn("wrist","T23","wrist");
+addBurn("hand","T23","hand unspecified site");
+addBurn("palm","T23","palm");
 addBurn("thumb","T23","thumb");
-addBurn("fingers","T23","finger");
-addBurn("hip","T24","hip thigh");
+for(const p of ["index_finger","middle_finger","ring_finger","little_finger","fingers"]) addBurn(p,"T23","single finger except thumb");
+addBurn("hip","T24","unspecified site lower limb");
 addBurn("thigh","T24","thigh");
-addBurn("knee","T24","knee lower leg");
+addBurn("knee","T24","knee");
 addBurn("lower_leg","T24","lower leg");
 addBurn("achilles","T24","lower leg");
-addBurn("ankle","T25","ankle foot");
+addBurn("ankle","T25","ankle");
 addBurn("foot","T25","foot");
-addBurn("heel","T25","heel foot");
+addBurn("heel","T25","foot");
 addBurn("great_toe","T25","toe");
 addBurn("lesser_toes","T25","toe");
 let traumaInjury="contusion", traumaSideMode="auto";
@@ -882,10 +910,12 @@ const PART_REFINES={
     title:"臉部細分",
     opts:[
       ["forehead","額"],
-      ["eye","眼"],
+      ["eye","眼皮/眼周"],
+      ["eyeball","眼球"],
       ["nose","鼻"],
       ["ear","耳"],
-      ["mouth_lip","口"],
+      ["mouth_lip","嘴唇"],
+      ["oral","口腔/牙齒"],
       ["jaw","下巴"],
     ],
   },
@@ -894,7 +924,11 @@ const PART_REFINES={
     opts:[
       ["palm","手掌"],
       ["thumb","拇指"],
-      ["fingers","其他手指"],
+      ["index_finger","食指"],
+      ["middle_finger","中指"],
+      ["ring_finger","無名指"],
+      ["little_finger","小指"],
+      ["fingers","未分指"],
     ],
   },
   foot:{
@@ -953,7 +987,7 @@ function applyQuery(query,prefixes){
 }
 function applyPartSelection(part,side){
   const cfg=ANATOMICAL_MAP[part] && ANATOMICAL_MAP[part][traumaInjury];
-  const prefixes=cfg ? cfg.prefixes : null;
+  const prefixes=figurePrefixes(cfg,traumaInjury);
   const sortText=(cfg && cfg.q) || PART_SORT_TEXT[part] || "";
   const query=[traumaInjury,side,sortText].filter(Boolean).join(" ");
   applyQuery(query,prefixes);
@@ -1061,7 +1095,7 @@ const multiPanel=document.getElementById("multiPanel");
 const multiListEl=document.getElementById("multiList");
 function multiSuggest(part,side,injury){
   const cfg=ANATOMICAL_MAP[part] && ANATOMICAL_MAP[part][injury];
-  const prefixes=cfg ? cfg.prefixes : null;
+  const prefixes=figurePrefixes(cfg,injury);
   if(!prefixes || prefixes[0]===NO_MATCH_PREFIX) return null;
   const sortText=(cfg && cfg.q) || PART_SORT_TEXT[part] || "";
   const q=[injury,side,sortText].filter(Boolean).join(" ");   // 與單選流程同一套查詢，取第 1 名當建議碼

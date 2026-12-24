@@ -164,6 +164,7 @@ const TRAUMA_TYPE = [
 const TRAUMA_PART = [
   [/四肢|肢體|多肢|多處肢|both limbs|multiple limb|limbs|extremit/i, "multilimb"],
   [/眶周|眼周|眼眶|眼皮|眼瞼|periorbit|periocular|orbital|eyelid|黑眼/i, "eye"],   // 眶周挫傷=黑眼圈,非大腦
+  [/眼球|眼睛|[左右雙]眼|\beyes?\b/i, "eyeball"],
   [/前額|額頭|forehead/i, "face"],   // 前額=其他頭部 S00.8,非燒傷
   [/顏面|臉部|面部|facial|\bface\b|\bfacial\b/i, "face"],
   [/頦|下巴|下顎|jaw|chin/i, "face"],
@@ -173,7 +174,7 @@ const TRAUMA_PART = [
   [/前胸|胸壁|胸廓|胸部|\bchest\b|thorax|thoracic wall/i, "chest"],
   [/下背|腰部|腰椎|腰|lower back|low back|lumbar/i, "lowback"],
   [/上背|後背|背部|背|\bback\b/i, "back"],
-  [/腹部|腹壁|腹|abdom|\babd\b/i, "abdomen"],
+  [/腹部|腹壁|腹|臍|abdom|\babd\b/i, "abdomen"],
   [/臀部|臀|buttock|gluteal/i, "buttock"],
   [/肩胛/i, "scapula"],
   [/肩部|肩膀|肩|shoulder/i, "shoulder"],
@@ -181,7 +182,8 @@ const TRAUMA_PART = [
   [/手肘|肘部|肘|elbow/i, "elbow"],
   [/前臂|forearm/i, "forearm"],
   [/手腕|腕部|腕|wrist/i, "wrist"],
-  [/手指|指頭|手掌|手背|\bhand\b|finger|palm/i, "hand"],
+  [/手指|指頭/, "finger"],
+  [/手掌|手背|手部|[左右雙]手(?!臂|術)|\bhand\b|finger|palm/i, "hand"],
   [/上肢|手臂|upper limb/i, "upperlimb"],
   [/髖部|髖|hip/i, "hip"],
   [/大腿|thigh/i, "thigh"],
@@ -191,21 +193,23 @@ const TRAUMA_PART = [
   [/腳趾|足趾|趾/i, "toe"],
   [/足背|腳掌|足部|腳|\bfoot\b/i, "foot"],
   [/下肢|lower limb|\bleg\b/i, "lowerlimb"],
+  [/鼻/, "nose"],[/唇/, "lip"],[/口腔|嘴巴/, "oral"],[/耳/, "ear"],[/臉頰|面頰/, "cheek"],[/乳房/, "breast"],   // 無 TRAUMA_MAP 列：只給燒燙傷/細類傷口規則用
   [/頭部|\bhead\b/i, "scalp"],   // 頭部放最後：顏面/頭皮/後腦優先；頭部+明確傷型才到這
 ];
 // 區域鍵 → {傷型:碼段白名單}。S(表淺,開放傷,骨折)：contusion/abrasion 共用表淺碼段。
 const S=(sup,open,frac)=>({contusion:sup,abrasion:sup,laceration:open,fracture:frac});
 const TRAUMA_MAP = {
-  eye:    S(["S00.1"],["S01.1"],["S02.3"]),   // 眶周/眼瞼挫傷 S00.1;眼眶骨折 S02.3
+  eyeball:S(["S05.1","S05.0","S00.1","S00.2"],["S05.2","S05.3","S01.1"],["S02.3"]),
+  eye:    S(["S00.1","S00.2"],["S01.1"],["S02.3"]),   // 眶周/眼瞼挫傷 S00.1;眼眶骨折 S02.3
   face:   S(["S00.8"],["S01.8","S01.4","S01.5"],["S02.2","S02.4","S02.5","S02.6","S02.8"]),   // 顏面表淺=其他頭部 S00.83;不含耳/鼻(自成部位)
   scalp:  S(["S00.0"],["S01.0"],["S02.0","S02.1"]),
   neck:   S(["S10"],["S11"],["S12"]),
   chest:  S(["S20.21","S20.3"],["S21.1","S21.3"],["S22.3","S22.4","S22.2"]),   // 前胸壁,不含乳房 S20.0
-  back:   S(["S20.22","S20.4","S30.0"],["S21.2","S21.4","S31.0"],["S22.0","S32.0"]),
-  lowback:S(["S30.0"],["S31.0"],["S32.0"]),
-  abdomen:S(["S30.1"],["S31.1"],["S32.8"]),
-  buttock:S(["S30.0"],["S31.8"],["S32.8"]),
-  trunk:  S(["S20.2","S30.1","S30.0"],["S21.9","S31.9"],["S22","S32"]),   // 軀幹統包胸/腹/背表淺
+  back:   S(["S20.22","S20.4","S30.0","S30.810"],["S21.2","S21.4","S31.0"],["S22.0","S32.0"]),
+  lowback:S(["S30.0","S30.810"],["S31.0"],["S32.0"]),
+  abdomen:S(["S30.1","S30.811"],["S31.1"],["S32.8"]),
+  buttock:S(["S30.0","S30.810"],["S31.8"],["S32.8"]),
+  trunk:  S(["S20.2","S20.3","S20.4","S30.1","S30.0","S30.810","S30.811"],["S21.9","S31.9"],["S22","S32"]),   // 軀幹統包胸/腹/背表淺
   // 四肢：表淺碼段用整段 S40/S50/S60/S70/S80/S90(含挫傷+擦傷子碼),讓 contusion/abrasion 都命中,不退回燒傷
   scapula:S(["S40"],["S41"],["S42.1"]),
   shoulder:S(["S40"],["S41"],["S42"]),
@@ -214,6 +218,7 @@ const TRAUMA_MAP = {
   forearm:S(["S50"],["S51"],["S52"]),
   wrist:  S(["S60"],["S61"],["S52.5","S52.6","S62.0","S62.1"]),
   hand:   S(["S60"],["S61"],["S62"]),
+  finger: S(["S60.4","S60.0","S60.1","S60.3"],["S61.2","S61.3","S61.0","S61.1"],["S62.6","S62.5"]),
   upperlimb:S(["S40","S50"],["S41","S51"],["S42","S52"]),
   hip:    S(["S70"],["S71"],["S72.0"]),
   thigh:  S(["S70"],["S71"],["S72"]),
@@ -221,12 +226,121 @@ const TRAUMA_MAP = {
   lowerleg:S(["S80"],["S81"],["S82"]),
   ankle:  S(["S90"],["S91"],["S82.5","S82.6"]),
   foot:   S(["S90"],["S91"],["S92"]),
-  toe:    S(["S90.1","S90.2"],["S91.1"],["S92.4","S92.5"]),
+  toe:    S(["S90.1","S90.2","S90.4"],["S91.1"],["S92.4","S92.5"]),
   lowerlimb:S(["S80","S70"],["S81","S71"],["S82","S72"]),   // 下肢統包偏小腿/大腿(足自成部位)
   multilimb:S(["S50","S80","S70","S40"],["S51","S81","S71","S41"],["S52","S82","S72","S42"]),   // 前臂/小腿優先(多處擦挫傷常見肢端)
 };
+// ===== 外傷慣用語規則(2026-12-24：對照同業外傷圖譜實測查偏的句型) =====
+// 中文外傷句靠「字數比例」排序會滑到腐蝕傷/自發性斷裂/病理性骨折/非創傷性出血。
+// 這裡把慣用語直接轉成「碼段白名單 + 官方英文碼名用字」，再交回同一套排序。
+// 傷型(挫/擦)要求碼名真的有該傷型：S00/S30/S90 的表淺碼段同時裝挫傷、擦傷、蟲咬、異物。
+const INJURY_NAME = {contusion:/contusion/i, abrasion:/abrasion|unspecified superficial/i};
+const CHRONIC_RE = /舊傷|疤|後遺|異物感|放射|習慣性|復發|先天|人工|radiation|recurrent|陳舊|慢性|自發|病理|存留|滯留|\bold\b|chronic|spontaneous|pathologic|retained/i;
+const TRAUMATIC_RE = /(?<![非無])(外傷|創傷)|(?<!non-?)\btraumatic\b/i;
+const TENDON_CUT_RE = /斷裂|斷掉|撕裂|裂傷|割傷|切割|損傷|受傷|lacerat|ruptur|\btear\b|injur|\bcut\b/i;
+const NERVE_INJ_RE = /損傷|斷裂|受傷|割傷|切斷|injur|lacerat/i;
+const KNEE_LIG_RE = /斷裂|撕裂|扭傷|拉傷|損傷|受傷|tear|ruptur|sprain|injur/i;
+// 口語 → 碼名用字；只在外傷句改寫(官方中文碼名沒有「割傷/舌頭/眉毛」)
+const TRAUMA_LAY = [
+  [/切割傷|割傷|切傷|割到|切到/g, "撕裂傷"],
+  [/舌頭?(?=.*(撕裂|裂傷|咬|挫|擦|燙|灼))/g, "口腔"],
+  [/眉毛?(?=.*(撕裂|裂傷|挫|擦|血腫))/g, "眼瞼"],
+];
+// [條件(全部命中), 碼段, 英文碼名用字, 碼名必含(可省)]
+const TRAUMA_RULES = [
+  [[/多處外傷|多重外傷|多重創傷|多發性(外傷|創傷)|multiple (trauma|injur)|polytrauma/i], ["T07"], "multiple injuries"],
+  [[/角膜/, /擦傷|刮傷|磨損|破皮|破損/], ["S05.0"], "corneal abrasion"],
+  [[/踝/, /扭傷/], ["S93.4"], "sprain unspecified ligament ankle"],
+  [[/尾椎|尾骨/, /骨折/], ["S32.2"], "fracture coccyx"],
+  [[/薦椎|薦骨|骶骨/, /骨折/], ["S32.1"], "unspecified fracture sacrum"],
+  [[/尾椎|尾骨|薦椎|薦骨/, /挫傷|鈍傷|瘀/], ["S30.0"], "contusion lower back pelvis"],
+  [[/^(?!.*(第.{1,2}(節|頸)|c\s*[1-7])).*頸椎/i, /骨折/], ["S12"], "fracture neck unspecified", /^fracture of neck, unsp/i],
+  [[/上臂/, /骨折/], ["S42.3"], "unspecified fracture shaft humerus"],
+  [[/下巴|下顎|下頷|顳顎/, /脫臼/], ["S03.0"], "dislocation jaw unspecified side"],
+  [[/肩(?!鎖)/, /脫臼/], ["S43.0"], "unspecified dislocation shoulder joint", /dislocation/i],
+  [[/肘/, /脫臼/], ["S53.1"], "unspecified dislocation ulnohumeral joint", /dislocation/i],
+  [[/髖/, /脫臼/], ["S73.0"], "unspecified dislocation hip", /dislocation/i],
+  [[/踝/, /脫臼/], ["S93.0"], "dislocation ankle joint", /dislocation/i],
+  [[/眼球?內異物|intraocular (foreign body|fb)/i], ["S05.5"], "penetrating wound foreign body eyeball"],
+  [[/眼球破裂|眼球穿孔|(globe|eyeball) rupture|ruptured globe/i], ["S05.3","S05.2","S05.6"], "ocular laceration without prolapse"],
+  [[TRAUMATIC_RE, /硬腦?膜下(腔)?(出血|血腫)/], ["S06.5"], "traumatic subdural hemorrhage"],
+  [[TRAUMATIC_RE, /硬腦?膜(外|上)(腔)?(出血|血腫)/], ["S06.4"], "epidural hemorrhage"],
+  [[TRAUMATIC_RE, /(蜘蛛|蛛)網?膜下(腔)?出血/], ["S06.6"], "traumatic subarachnoid hemorrhage"],
+  [[TRAUMATIC_RE, /腦(內|實質)?(出血|血腫)/], ["S06.36","S06.35","S06.34"], "traumatic hemorrhage cerebrum unspecified"],
+  [[/髖臼/, /骨折/], ["S32.4"], "fracture acetabulum"],
+  [[/伸(指)?肌腱|extensor tendon/i, TENDON_CUT_RE, /拇指|thumb/i], ["S66.2"], "extensor muscle tendon thumb"],
+  [[/屈(指)?肌腱|flexor tendon/i, TENDON_CUT_RE, /拇指|thumb/i], ["S66.0"], "flexor muscle tendon thumb"],
+  [[/伸(指)?肌腱|extensor tendon/i, TENDON_CUT_RE, /手|指|hand|finger/i], ["S66.3"], "extensor muscle tendon FINGER"],
+  [[/屈(指)?肌腱|flexor tendon/i, TENDON_CUT_RE, /手|指|hand|finger/i], ["S66.1"], "flexor muscle tendon FINGER"],
+  [[/(?<!後)前十字韌帶|\bacl\b/i, KNEE_LIG_RE], ["S83.51"], "sprain anterior cruciate ligament knee"],
+  [[/後十字韌帶|\bpcl\b/i, KNEE_LIG_RE], ["S83.52"], "sprain posterior cruciate ligament knee"],
+  [[/橈神經|radial nerve/i, NERVE_INJ_RE], ["S44.2","S54.2","S64.2"], "injury radial nerve"],
+  [[/大腿後(側)?(肌|肌群)|膕旁肌|hamstring/i, /拉傷|撕裂|斷裂|損傷|strain|tear|ruptur|injur|pull/i], ["S76.3"], "strain muscle posterior group thigh"],
+  [[/大腿/, /拉傷/], ["S76"], "strain unspecified muscle thigh", /strain/i],
+  [[/小腿/, /拉傷/], ["S86"], "strain unspecified muscle lower leg", /strain/i],
+  [[/肩/, /拉傷/], ["S46"], "strain unspecified muscle shoulder upper arm", /strain/i],
+  [[/頸/, /拉傷/], ["S16.1"], "strain muscle neck"],
+  [[/下背|腰/, /拉傷/], ["S39.012"], "strain muscle lower back"],
+  [[/橈骨頭/, /半脫/], ["S53.03","S53.00"], "subluxation radial head nursemaid elbow", /subluxation|nursemaid/i],
+  [[/radial head/i, /sublux/i], ["S53.03","S53.00"], "subluxation radial head nursemaid elbow", /subluxation|nursemaid/i],
+  [[/[左右雙]手(?!臂|肘|腕|指)|手部/, /扭傷/], ["S63.9"], "sprain unspecified part wrist hand"],
+  [[/口腔|嘴巴|嘴裡/, /異物/], ["T18.0","S00.552"], "foreign body mouth"],
+  [[/耳/, /異物/], ["T16","S00.45"], "foreign body ear"],
+  [[/鼻/, /異物/], ["T17.1","S00.35"], "foreign body nostril nose"],
+  [[/眼(?!皮|瞼)/, /異物/], ["T15"], "foreign body external eye unspecified part"],
+];
+// 燒燙傷：一般燒燙傷只給 burn 碼；講明化學性/腐蝕才給 corrosion 碼（ICD 是兩套碼）。
+const BURN_RE = /燒燙傷|燙傷|燒傷|灼傷|腐蝕傷|\bburns?\b|\bscald/i;
+const CORROSION_RE = /化學性?|腐蝕|強酸|強鹼|酸|鹼|chemical|corrosi|\bacid\b|alkali/i;
+const BURN_NOT_SKIN_RE = /曬傷|sunburn|食道|咽|喉|呼吸道|吸入|胃|airway|inhal|esophag|pharyn|throat|heartburn/i;
+const BURN_DEGREE = [
+  [/三度|3\s*度|第三級|third|3rd/i, "third degree"],
+  [/二度|2\s*度|second|2nd/i, "second degree"],
+  [/一度|1\s*度|first|1st/i, "first degree"],
+];
+// 文字版部位鍵 → [燒燙傷碼段, 官方英文部位字]
+const BURN_SITE = {
+  nose:["T20","nose"], lip:["T20","lip"], ear:["T20","ear"], cheek:["T20","forehead cheek"], oral:["T28","mouth pharynx"], breast:["T21","chest wall"],
+  eyeball:["T26","eye"], eye:["T26","eyelid periocular area"], face:["T20","head face neck unspecified site"], scalp:["T20","scalp"], neck:["T20","neck"],
+  chest:["T21","chest wall"], back:["T21","upper back"], lowback:["T21","lower back"], abdomen:["T21","abdominal wall"], buttock:["T21","buttock"], trunk:["T21","trunk unspecified site"],
+  scapula:["T22","scapular region"], shoulder:["T22","shoulder"], upperarm:["T22","upper arm"], elbow:["T22","elbow"], forearm:["T22","forearm"], upperlimb:["T22","shoulder upper limb unspecified site"],
+  wrist:["T23","wrist"], hand:["T23","hand unspecified site"],
+  hip:["T24","unspecified site lower limb"], thigh:["T24","thigh"], knee:["T24","knee"], lowerleg:["T24","lower leg"], lowerlimb:["T24","unspecified site lower limb"],
+  ankle:["T25","ankle"], foot:["T25","foot"], toe:["T25","toe s nail"],
+};
+// 開放傷口/表淺傷的細類（中文句）：[條件, 碼名必含, 用哪一套碼段(open/sup), 英文用字]
+const WOUND_KIND = [
+  [/(蚊|昆?蟲|跳蚤|臭蟲|螞蟻).{0,3}(咬|叮)|(蚊|昆?蟲)咬/, /insect bite/i, ["sup"], "insect bite nonvenomous"],
+  [/咬傷|咬到|被咬/, /open bite|other superficial bite/i, ["open","sup"], "open bite"],
+  [/異物/, /superficial foreign body/i, ["sup"], "superficial foreign body"],
+  [/穿刺傷|刺傷|刺到|\bstab(bed)?\b/i, /puncture/i, ["open"], "puncture wound without foreign body"],
+  [/開放性?(傷口|外傷)/, /./, ["open"], "unspecified open wound"],
+];
+// 文字版部位鍵 → [表淺碼段, 開放傷碼段, 官方英文部位字]
+const WOUND_SITE = {
+  nose:[["S00.3"],["S01.2"],"nose"], lip:[["S00.5"],["S01.5"],"lip"], oral:[["S00.5"],["S01.5"],"oral cavity"], ear:[["S00.4"],["S01.3"],"ear"], cheek:[["S00.8"],["S01.4"],"cheek temporomandibular area"],
+  breast:[["S20.1"],["S21.0"],"breast"],
+  eye:[["S00.2"],["S01.1"],"eyelid periocular area"], face:[["S00.8"],["S01.8","S01.4"],"other part head"], scalp:[["S00.0"],["S01.0"],"scalp"], neck:[["S10"],["S11"],"unspecified part neck"],
+  chest:[["S20.3"],["S21.1","S21.3"],"front wall thorax without penetration"], back:[["S20.4"],["S21.2","S21.4"],"back wall thorax without penetration"],
+  lowback:[["S30.8"],["S31.0"],"lower back pelvis without penetration"], abdomen:[["S30.8"],["S31.1","S31.6"],"abdominal wall unspecified quadrant without penetration"], buttock:[["S30.8"],["S31.8"],"buttock lower back pelvis"],
+  shoulder:[["S40.2"],["S41.0"],"shoulder"], upperarm:[["S40.8"],["S41.1"],"upper arm"], elbow:[["S50.3"],["S51.0"],"elbow"], forearm:[["S50.8"],["S51.8"],"forearm"],
+  wrist:[["S60.8"],["S61.5"],"wrist"], hand:[["S60.5"],["S61.4"],"hand"],
+  hip:[["S70.2"],["S71.0"],"hip"], thigh:[["S70.3"],["S71.1"],"thigh"], knee:[["S80.2"],["S81.0"],"knee"], lowerleg:[["S80.8"],["S81.8"],"lower leg"],
+  ankle:[["S90.5"],["S91.0"],"ankle"], foot:[["S90.8"],["S91.3"],"foot"], toe:[["S90.4"],["S91.1"],"toe"],
+};
+// 腹壁開放傷分象限；沒講就用 unspecified quadrant
+const ABD_QUADRANT = [
+  [/右上腹/, "right upper quadrant"],[/左上腹/, "left upper quadrant"],[/右下腹/, "right lower quadrant"],[/左下腹/, "left lower quadrant"],
+  [/臍/, "periumbilic region"],[/上腹/, "epigastric region"],
+];
+// 手指名稱（中英）→ 官方英文用字
+const FINGER_NAME = [
+  [/拇指|大拇指|thumb/i, "thumb"], [/食指|index/i, "index finger"], [/中指|middle finger/i, "middle finger"],
+  [/無名指|ring finger/i, "ring finger"], [/小指|小拇指|little finger/i, "little finger"],
+];
+
 // 具名長骨：命中則骨折交回一般搜尋(那條路徑更精準,且避免 radial head/femoral neck 的 head/neck 被誤判成部位)
-const NAMED_BONE = /radi(us|al)|ulnar?|humer(us|al)|femur|femoral|tibial?|fibular?|clavicl|patella|metacarp|metatars|phalan|carpal|tarsal|scaphoid|malleol|styloid|olecranon|calcane|navicular|sternum|vertebra|sacr|coccyx|股骨|橈骨|尺骨|肱骨|脛骨|腓骨|鎖骨|髕骨|掌骨|蹠骨|指骨|舟狀骨|跟骨/i;
+const NAMED_BONE = /radi(us|al)|ulnar?|humer(us|al)|femur|femoral|tibial?|fibular?|clavicl|patella|metacarp|metatars|phalan|carpal|tarsal|scaphoid|malleol|styloid|olecranon|calcane|navicular|sternum|vertebra|sacr|coccyx|股骨|橈骨|尺骨|肱骨|脛骨|腓骨|鎖骨|髕骨|掌骨|蹠骨|指骨(?!折)|舟狀骨|跟骨|尾椎|尾骨|薦椎|薦骨|骶骨/i;
 
 // 專一構造詞：碼名有、但 query 沒提 → 該碼較專一，往下壓（優先單純傷口/部位碼）
 const SPECIFIER = ["tendon","muscle","fascia","ligament","artery","vein","nerve","vessel",
@@ -390,6 +504,7 @@ const FRACTURE_CHIPS = {
 // Node 端：掛到 globalThis，讓 search_core.js 的自由變數解析得到；瀏覽器不進此塊(const 已在同作用域)。
 if (typeof module !== "undefined" && module.exports) {
   module.exports = { SEV_ORDER, SYN, STOP, ABBR, QUERY_REWRITES, AMBIGUOUS_ABBR, SAFETY_QUALIFIERS,
-    TRAUMA_TYPE, TRAUMA_PART, TRAUMA_MAP, NAMED_BONE, SPECIFIER, EXTRA_SKIP, PHRASE_CODE, FRACTURE_CHIPS };
+    TRAUMA_TYPE, TRAUMA_PART, TRAUMA_MAP, NAMED_BONE,
+    INJURY_NAME, CHRONIC_RE, TRAUMA_LAY, TRAUMA_RULES, BURN_RE, CORROSION_RE, BURN_NOT_SKIN_RE, BURN_DEGREE, BURN_SITE, WOUND_KIND, WOUND_SITE, ABD_QUADRANT, FINGER_NAME, SPECIFIER, EXTRA_SKIP, PHRASE_CODE, FRACTURE_CHIPS };
   Object.assign(globalThis, module.exports);
 }

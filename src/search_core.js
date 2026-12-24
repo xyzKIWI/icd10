@@ -101,6 +101,8 @@ function norm(q){
     if(out.includes("spine")||out.includes("tuberosity")) keep.add("tibial");
     if(out.includes("atypical")) keep.add("femoral");
     out=out.map(w=>keep.has(w)?w:(FRAC_ADJ[w]||w));
+    // 開放/閉鎖是第 7 碼(encounterChoice 判)，碼名對不到；留著會把病理性骨折等雜碼推上來
+    out=out.filter(w=>!/^(開放性?|閉鎖性?|open|closed)$/.test(w));
   }
   return out;
 }
@@ -132,7 +134,76 @@ function traumaParse(q){
   if(!part) return null;
   const m=TRAUMA_MAP[part]; if(!m) return null;
   const pf=m[injury];
-  return (pf&&pf.length)?pf:null;
+  if(!pf||!pf.length) return null;
+  // 挫傷/擦傷共用表淺碼段：碼名要真的是該傷型（「擦挫傷」兩種都留）
+  const both=/擦挫|挫擦/.test(q)||(/挫/.test(q)&&/擦/.test(q));
+  return {prefixes:pf,must:both?/contusion|abrasion/i:INJURY_NAME[injury]};
+}
+const injuryOther=x=>/^[ST]/.test(x.e.c)&&x.hay.includes(" other ")?1:0;
+// 把碼段白名單縮成「碼名符合 must」的完整碼；一個都不剩就維持原碼段，不製造空結果。
+function narrowPrefixes(IDX,prefixes,must){
+  if(!must) return prefixes;
+  const tests=Array.isArray(must)?must:[must];
+  const stems=[];
+  for(const {e} of IDX) if(prefixes.some(p=>e.c.startsWith(p)) && tests.every(re=>re.test(e.en))) stems.push(e.c);
+  return stems.length?stems:prefixes;
+}
+function traumaPart(q){ for(const [re,k] of TRAUMA_PART) if(re.test(q)) return k; return null; }
+function sideWord(q){
+  if(/雙側|兩側|\bbilateral\b/i.test(q)) return "bilateral";
+  const l=/左|\bleft\b|\blt\b/i.test(q), r=/右|\bright\b|\brt\b/i.test(q);
+  return l===r?"":l?"left":"right";
+}
+// 外傷慣用語 → {q:英文碼名用字, prefixes, must}。查無規則回 null，照舊走一般搜尋。
+function traumaRule(q){
+  if(CHRONIC_RE.test(q)) return null;
+  const side=sideWord(q), finger=(FINGER_NAME.find(([re])=>re.test(q))||[])[1]||"";
+  const make=(prefixes,words,must)=>({prefixes,must,q:[words,side].filter(Boolean).join(" ")});
+  // 沒講哪一指：未明示手指排第一（該碼不分左右），其餘只留同側各指供選
+  const anyFinger=(prefixes,words,must)=>({prefixes,q:words,
+    must:[must,side==="left"||side==="right"?new RegExp("unspecified finger|"+side):null].filter(Boolean)});
+  if(BURN_RE.test(q)&&!BURN_NOT_SKIN_RE.test(q)){
+    const corrosion=CORROSION_RE.test(q), kind=corrosion?"corrosion":"burn";
+    const degree=(BURN_DEGREE.find(([re])=>re.test(q))||[])[1]||"";
+    const part=/手背/.test(q)?"dorsum":/手掌|掌心/.test(q)?"palm":finger?"finger":traumaPart(q);
+    const site=part==="dorsum"?["T23","back hand"]:part==="palm"?["T23","palm"]
+      :part==="finger"?["T23",finger==="thumb"?"thumb nail":"single finger nail except thumb"]:BURN_SITE[part];
+    const pct=q.match(/(\d{1,3})\s*[%％]/);
+    if(pct&&!site){
+      const n=Math.min(9,Math.floor(Number(pct[1])/10));
+      return make([(corrosion?"T32.":"T31.")+n],"involving body surface 0% 9% third degree");
+    }
+    if(!site) return /^\s*(化學性)?\s*([一二三]度)?\s*(燒燙傷|燙傷|燒傷|灼傷|burns?)\s*$/i.test(q)
+      ? make([corrosion?"T30.4":"T30.0"],kind+" unspecified body region") : null;
+    const must=[corrosion?/^corrosion/i:/^burn/i];
+    if(degree) must.push(new RegExp(degree,"i"));
+    return make([site[0]],[kind,site[0]==="T26"?"":degree||"unspecified degree",site[1]].filter(Boolean).join(" "),site[0]==="T26"?must[0]:must);
+  }
+  for(const [tests,prefixes,words,must] of TRAUMA_RULES){
+    if(!tests.every(re=>re.test(q))) continue;
+    if(!/tendon/.test(words)) return make(prefixes,words,must);
+    const cut=/撕裂|裂傷|割|切|lacerat|\bcut\b/i.test(q)?"laceration ":"unspecified injury ";
+    if(!finger&&/FINGER/.test(words)) return anyFinger(prefixes,cut+words.replace("FINGER","unspecified finger"));
+    return make(prefixes,cut+words.replace("FINGER",finger),must);
+  }
+  if(/指甲|\bnail\b/i.test(q)&&finger&&/撕裂|裂傷|割傷|lacerat/i.test(q))
+    return make(["S61.1","S61.3"],"laceration without foreign body damage nail "+finger,/laceration/i);
+  if(!hasCJK(q)&&!/\bstab/i.test(q)) return null;   // 英文句原本就對得到官方碼名，且 dog bite 等要保留外因碼
+  const part=finger?"finger":traumaPart(q);
+  const kind=WOUND_KIND.find(([re])=>re.test(q));
+  if(!kind){
+    const type=(TRAUMA_TYPE.find(([re])=>re.test(q))||[])[1];
+    if(part!=="finger"||finger||!type) return null;
+    if(type==="fracture"&&(NAMED_BONE.test(q)||/端|段|節|移位/.test(q))) return null;   // 已講骨名/位置→照原句搜
+    return anyFinger(TRAUMA_MAP.finger[type],type+" unspecified finger "+(type==="fracture"?"unspecified phalanx":"without foreign body damage nail"),
+      /擦挫|挫擦/.test(q)?/contusion|abrasion/i:INJURY_NAME[type]);
+  }
+  const site=part==="finger"?(finger==="thumb"?[["S60.3"],["S61.0","S61.1"],"thumb without damage nail"]:[["S60.4"],["S61.2","S61.3"],finger+" without damage nail"]):WOUND_SITE[part];
+  if(!site) return null;
+  const prefixes=kind[2].flatMap(k=>k==="sup"?site[0]:site[1]);
+  if(part==="finger"&&!finger) return anyFinger(prefixes,kind[3]+" unspecified finger without damage nail",kind[1]);
+  const quadrant=part==="abdomen"&&(ABD_QUADRANT.find(([re])=>re.test(q))||[])[1];
+  return make(prefixes,kind[3]+" "+(quadrant?site[2].replace("unspecified quadrant",quadrant):site[2]),kind[1]);
 }
 
 // SPECIFIER(專一構造詞)、EXTRA_SKIP(樣板字)在 lexicon.js。
@@ -524,6 +595,7 @@ function searchCore(IDX,q,scope,prefixes){
     const analysis=analyzeQuery(q);
     if(analysis.blocked || analysis.queries.length>1) return [];
     if(analysis.queries.length===1) q=analysis.queries[0];
+    for(const [re,to] of TRAUMA_LAY) q=q.replace(re,to);
   }
   if(!q.trim() && !explicitPf) return [];
   if(!explicitPf && isCodeQuery(q) && !ABBR[q.trim().toLowerCase()]) return codeSearch(IDX,q,scope);  // 整串是已知縮寫(t1dm/t2dm)→走文字搜尋,別誤判成代碼反查
@@ -537,7 +609,13 @@ function searchCore(IDX,q,scope,prefixes){
   const qIdf = qtoks.map(idf);
   let totalW=0; for(const w of qIdf) totalW+=w; if(totalW<=0) totalW=1;
   // 外傷語意層：打字命中「傷型+部位」→ 套碼段白名單(同小人圖硬過濾)。小人圖點擊(explicitPf)優先。
-  const traumaPf = explicitPf ? null : traumaParse(q);
+  const rule = explicitPf ? null : traumaRule(q);
+  if(rule){
+    const hit=searchCore(IDX,rule.q,scope,narrowPrefixes(IDX,rule.prefixes,rule.must));
+    if(hit.length) return hit;
+  }
+  const parsed = explicitPf ? null : traumaParse(q);
+  const traumaPf = parsed && narrowPrefixes(IDX,parsed.prefixes,parsed.must);
   function collect(pf){
     const res=[];
     for(const item of IDX){
@@ -573,6 +651,7 @@ function searchCore(IDX,q,scope,prefixes){
     // 分數不動；查得越具體(acute/hemorrhage/left…)分數自然拉開，此規則只在同分時生效。
     res.sort((a,b)=> b[0]-a[0] || (b[1].e.b||0)-(a[1].e.b||0)
       || (b[1].unspec?1:0)-(a[1].unspec?1:0) || (a[2]||0)-(b[2]||0)
+      || injuryOther(a[1])-injuryOther(b[1])   // 外傷碼沒講型別時「未明示」先於「其他特定」
       || a[1].e.c.length-b[1].e.c.length || a[1].e.c.localeCompare(b[1].e.c));
     return res;
   }
@@ -593,4 +672,4 @@ function searchCore(IDX,q,scope,prefixes){
   return out;
 }
 if(typeof module!=="undefined")module.exports={SEV_ORDER,SYN,canonicalText,hasCJK,norm,levLE,indexEntry,scoreEntry,
-  buildCode,whyHit,needMore,analyzeQuery,encounterChoice,searchCore,isCodeQuery};
+  buildCode,whyHit,needMore,analyzeQuery,encounterChoice,searchCore,isCodeQuery,narrowPrefixes};
