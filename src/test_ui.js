@@ -65,8 +65,8 @@ test('trauma body-map first result is the right body part and injury type',()=>{
     oral:['S00.532','S00.512','S01.512','S02.5','T28.0'], jaw:['S00.83','S00.81','S01.411','S02.6','T20.03'],
     neck:['S10.93','S10.91','S11.91','S12.9','T20.07'], occiput:['S00.03','S00.01','S01.01','S02.11','T20.05'],
     chest:['S20.211','S20.311','S21.111','S22.31','T21.01'], upper_back:['S20.221','S20.411','S21.211','S22.009','T21.03'],
-    abdomen:['S30.1','S30.811','S31.11','S32.9','T21.02'], pelvis:['S30.0','S30.810','S31.010','S32.9','T21.02'],
-    lower_back:['S30.0','S30.810','S31.010','S32','T21.04'], buttock:['S30.0','S30.810','S31.811','S32.9','T21.05'],
+    abdomen:['S30.1','S30.811','S31.11',null,'T21.02'], pelvis:['S30.0','S30.810','S31.010','S32.9','T21.02'],
+    lower_back:['S30.0','S30.810','S31.010','S32.009','T21.04'], buttock:['S30.0','S30.810','S31.811','S32.9','T21.05'],
     scapula:['S40.011','S40.211','S41.011','S42.101','T22.061'], shoulder:['S40.011','S40.211','S41.011','S42.91','T22.051'],
     upper_arm:['S40.021','S40.811','S41.111','S42.301','T22.031'], elbow:['S50.01','S50.311','S51.011','S42.401','T22.021'],
     forearm:['S50.11','S50.811','S51.811','S52.91','T22.011'], wrist:['S60.211','S60.811','S61.511','S52.501','T23.071'],
@@ -110,6 +110,46 @@ test('extra injury types and added body parts return their own codes first',()=>
     if(!got||!got.e.c.startsWith(code)) wrong.push(`${part}/${injury} 要 ${code} 得 ${got?got.e.c:'空'}`);
   }
   assert.deepEqual(wrong,[]);
+});
+// 2026-12-24 軀幹細分：圖上小區塊
+test('torso detail zones give their own code, or the whole part when there is none',()=>{
+  const {map,figurePrefixes,figureQuery}=loadTraumaMap();
+  const start=template.indexOf('const FINE_PARENT='),end=template.indexOf('function setTraumaVisible');
+  const {parent,zonePart}=vm.runInNewContext(template.slice(start,end)+';({parent:FINE_PARENT,zonePart})',{ANATOMICAL_MAP:map,figurePrefixes,NO_MATCH_PREFIX:'__NO_MATCH__'});
+  const zones=[...template.matchAll(/class="zone fine" data-part="(\w+)" data-side="(\w*)"/g)].map(m=>m[1]+'/'+m[2]);
+  assert.deepEqual(zones,['breast/right','breast/left','abd_ruq/','abd_luq/','abd_rlq/','abd_llq/','abd_epi/','abd_peri/','genital_m/','genital_f/','anus/']);
+  const labels=template.slice(template.indexOf('const PART_LABEL={'),template.indexOf('function injuryEntry'));
+  for(const [,part] of template.matchAll(/data-part="(\w+)" data-side/g)) assert.match(labels,new RegExp('\\b'+part+':"'),part+' 沒有中文名');
+  const first=(injury,part,side='')=>{const p=zonePart(part,injury),cfg=map[p][injury];return core.searchCore(INDEX,figureQuery(injury,side,cfg.q),'all',figurePrefixes(cfg,injury))[0][1].e.c;};
+  const want={laceration:{abd_ruq:'S31.110',abd_luq:'S31.111',abd_epi:'S31.112',abd_rlq:'S31.113',abd_llq:'S31.114',abd_peri:'S31.115',genital_m:'S31.511',genital_f:'S31.512'},
+    contusion:{abd_ruq:'S30.1',genital_m:'S30.201',genital_f:'S30.202',anus:'S30.0'},abrasion:{genital_m:'S30.815',genital_f:'S30.816'},insect:{genital_m:'S30.865',genital_f:'S30.866',abd_peri:'S30.861'},
+    bite:{genital_m:'S31.551',genital_f:'S31.552'},crush:{genital_m:'S38.001',genital_f:'S38.002'},burn:{genital_m:'T21.06',genital_f:'T21.07'},foreign:{genital_m:'S30.855',genital_f:'S30.856'},puncture:{genital_m:'S31.531',genital_f:'S31.532'}};
+  const wrong=[];
+  for(const [injury,parts] of Object.entries(want)) for(const [part,code] of Object.entries(parts)){const got=first(injury,part);if(got!==code) wrong.push(`${part}/${injury} 要 ${code} 得 ${got}`);}
+  assert.deepEqual(wrong,[]);
+  assert.equal(first('fracture','heel','left'),'S92.002');
+  assert.equal(zonePart('breast','fracture'),'chest');
+  assert.equal(zonePart('heel','sprain'),'foot');
+  assert.equal(zonePart('ear','sprain'),'ear');   // 不是小區塊的部位照舊明講查無
+});
+// 2026-12-24 只亮有碼的部位：每種傷型「不亮」的圖上部位(扭傷依 CMS Index「Sprain」條目)
+test('figure lights only the body parts that have codes for the injury type',()=>{
+  const {map,noMatch,figurePrefixes,figureQuery}=loadTraumaMap();
+  const parts=[...new Set([...template.matchAll(/class="zone" data-part="(\w+)"/g)].map(m=>m[1]))];
+  const want={contusion:'',abrasion:'',laceration:'',burn:'',puncture:'',bite:'',insect:'',foreign:'',fracture:'abdomen ear',
+    sprain:'abdomen buttock ear forearm head heel lower_leg occiput thigh upper_arm',
+    dislocation:'abdomen buttock ear forearm head heel lower_leg occiput thigh upper_arm',
+    crush:'buttock ear occiput scapula upper_back',amputation:'abdomen buttock heel lower_back neck occiput pelvis scapula upper_back'};
+  for(const [injury,none] of Object.entries(want)){
+    assert.equal(parts.filter(p=>figurePrefixes(map[p][injury],injury)[0]===noMatch).sort().join(' '),none,injury);
+    for(const p of parts){   // 亮的部位一定查得到，而且碼名就是這種傷型
+      const cfg=map[p][injury],prefixes=figurePrefixes(cfg,injury); if(prefixes[0]===noMatch) continue;
+      const hit=(core.searchCore(INDEX,figureQuery(injury,'',cfg.q),'all',prefixes)[0]||[])[1];
+      assert.ok(hit,`${p}/${injury} 查無結果`);
+      const word={sprain:/sprain/i,fracture:/fracture/i,laceration:/laceration|open wound/i,burn:/burn/i}[injury]||lexicon.INJURY_NAME[injury];
+      assert.match(hit.e.en,word,`${p}/${injury}`);
+    }
+  }
 });
 test('a body part without codes for that injury type says so instead of showing other injuries',()=>{
   const {map,noMatch,figurePrefixes}=loadTraumaMap();

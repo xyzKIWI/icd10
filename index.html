@@ -12,12 +12,12 @@
   :root{ color-scheme:light; --bg:#f4f7fb; --card:#ffffff; --panel:#eef3f8; --field:#ffffff;
          --line:#c9d5e3; --txt:#142033; --sub:#52657b; --muted:#52657b;
          --accent:#1769d1; --accent2:#0f7f6e; --code:#8a5200; --hit:#087a47; --warn:#a85b00;
-         --header:rgba(244,247,251,.94); --active:#dbeafe; --activeTxt:#0b3b78; --zone:#cbd8e6; --zoneOn:#1769d1;
+         --header:rgba(244,247,251,.94); --active:#dbeafe; --activeTxt:#0b3b78; --zone:#8fbcf2; --zoneOn:#1769d1;
          --body-line:#6f8298; --body-fill:rgba(255,255,255,.5); }
   :root[data-theme="dark"]{ color-scheme:dark; --bg:#0f1720; --card:#172230; --panel:#141d29; --field:#0b1119;
          --line:#26344a; --txt:#e7eef7; --sub:#a3b4c8; --muted:#a3b4c8;
          --accent:#4ea1ff; --accent2:#39c6a8; --code:#ffd479; --hit:#7fe0a0; --warn:#ffb86b;
-         --header:rgba(15,23,32,.94); --active:#193a5f; --activeTxt:#dceeff; --zone:#2b3d54; --zoneOn:#4ea1ff;
+         --header:rgba(15,23,32,.94); --active:#193a5f; --activeTxt:#dceeff; --zone:#8fbcf2; --zoneOn:#4ea1ff;
          --body-line:#7f95ad; --body-fill:rgba(255,255,255,.04); }
   *{box-sizing:border-box}
   :focus-visible{outline:3px solid var(--accent);outline-offset:3px}
@@ -150,11 +150,21 @@
   .body-detail{fill:none;stroke:var(--body-line);stroke-width:1.1;stroke-linecap:round;opacity:.42;pointer-events:none}
   /* 熱區平時用淡色塊區分各部位(看得到可點區域)；滑過變亮藍、選中填 accent。
      不畫描邊→重疊處不會出現雜亂交叉線。pointer-events:all 確保整塊可 hover */
-  .zone{fill:var(--zone);stroke:none;opacity:.30;cursor:pointer;pointer-events:all;
+  .zone{fill:var(--zone);stroke:none;opacity:.36;cursor:pointer;pointer-events:all;
         transition:opacity .12s ease, fill .12s ease;vector-effect:non-scaling-stroke}
   .zone:hover{fill:var(--zoneOn);opacity:.62}
+  .zone.none{pointer-events:none}
+  .zone.none:not(.on){opacity:0}
+  .zone.none + text.fine{display:none}
   .zone.on{fill:var(--accent);opacity:.74;stroke:var(--accent);stroke-width:1.5;paint-order:stroke}
   .zone.on:hover{opacity:.82}
+  /* 軀幹細分：放大軀幹並疊上小區塊；沒開時完全不出現 */
+  .zone-hint:not(:empty){font-size:12px;color:var(--accent);margin:2px 0}
+  .fine{display:none}
+  .showfine .fine{display:inline}
+  .showfine .zone.fine{stroke:var(--body-line);stroke-width:1}
+  text.fine{font-size:13px;font-weight:700;fill:#1f3a5f;text-anchor:middle;pointer-events:none}
+  .showfine .body-svg{aspect-ratio:1}
   /* 多部位模式：一次點多個部位，逐部位建議碼，一鍵全部加入多碼籃 */
   .multi{border:1px solid var(--line);border-radius:10px;background:var(--field);padding:10px 11px;margin-top:10px}
   .multi.hide{display:none}
@@ -254,13 +264,13 @@
       <button type="button" data-injury="fracture">骨折</button>
       <button type="button" data-injury="sprain">扭傷</button>
       <button type="button" data-injury="burn">燒燙傷</button>
+      <button type="button" data-injury="insect">蟲咬</button>
+      <button type="button" data-injury="dislocation">脫臼</button>
       <button type="button" id="moreInj" aria-expanded="false" title="分得出來再點；分不出來用左邊的大類就好">其他傷型 ▾</button>
       <span class="xinj xbreak"></span>
       <button type="button" class="xinj" data-injury="puncture">穿刺傷</button>
       <button type="button" class="xinj" data-injury="bite">咬傷</button>
-      <button type="button" class="xinj" data-injury="insect">蟲咬</button>
       <button type="button" class="xinj" data-injury="foreign">異物</button>
-      <button type="button" class="xinj" data-injury="dislocation">脫臼</button>
       <button type="button" class="xinj" data-injury="crush">壓砸傷</button>
       <button type="button" class="xinj" data-injury="amputation">截斷</button>
     </div>
@@ -271,7 +281,9 @@
       <button type="button" data-side-mode="right">右</button>
       <button type="button" data-side-mode="bilateral">雙側</button>
       <button type="button" id="multiTog" title="多處外傷：連點多個部位，一鍵全部加入清單">多部位模式</button>
+      <button type="button" id="fineTog" title="放大軀幹，直接點乳房、腹部四象限、上腹、臍周、生殖器、肛門；不需要細分就不用開">軀幹細分</button>
     </div>
+    <div class="zone-hint" id="zoneHint" aria-live="polite"></div>
     <div class="figure-grid">
       <div class="figure-pane">
         <span class="side-l">Rt</span><span class="side-r">Lt</span>
@@ -310,14 +322,26 @@
           <polygon class="zone" data-part="foot" data-side="right" points="308.8,955.1 305.5,968.4 300.5,980.1 293.8,991.8 293.8,998.4 303.8,1003.4 318.8,1006.8 328.8,1006.8 342.2,1008.4 357.2,1008.4 363.9,996.8 362.2,978.4 360.5,965.1 358.9,955.1"><title>右足部</title></polygon>
           <polygon class="zone" data-part="ear" data-side="right" points="315.5,186.7 330.5,226.8 320.5,225.1 315.5,211.7 308.8,201.7 310.5,188.4"><title>右耳</title></polygon>
           <polygon class="zone" data-part="ear" data-side="left" points="449,185.1 455.6,188.4 459,201.7 452.3,213.4 447.3,221.8 439,225.1 444,200.1"><title>左耳</title></polygon>
-
-
-
-
-
-
-
-
+          <polygon class="zone fine" data-part="breast" data-side="right" points="372.0,380.0 369.6,390.3 362.9,399.1 352.9,404.9 341.0,407.0 329.1,404.9 319.1,399.1 312.4,390.3 310.0,380.0 312.4,369.7 319.1,360.9 329.1,355.1 341.0,353.0 352.9,355.1 362.9,360.9 369.6,369.7"><title>右乳房</title></polygon>
+          <text class="fine" x="341" y="384">右乳</text>
+          <polygon class="zone fine" data-part="breast" data-side="left" points="459.0,380.0 456.6,390.3 449.9,399.1 439.9,404.9 428.0,407.0 416.1,404.9 406.1,399.1 399.4,390.3 397.0,380.0 399.4,369.7 406.1,360.9 416.1,355.1 428.0,353.0 439.9,355.1 449.9,360.9 456.6,369.7"><title>左乳房</title></polygon>
+          <text class="fine" x="428" y="384">左乳</text>
+          <polygon class="zone fine" data-part="abd_ruq" data-side="" points="313.8,454.4 384.5,454.4 384.5,505 307.7,505"><title>右上腹</title></polygon>
+          <text class="fine" x="335" y="484">右上</text>
+          <polygon class="zone fine" data-part="abd_luq" data-side="" points="384.5,454.4 457.8,454.4 464.3,505 384.5,505"><title>左上腹</title></polygon>
+          <text class="fine" x="434" y="484">左上</text>
+          <polygon class="zone fine" data-part="abd_rlq" data-side="" points="307.7,505 384.5,505 384.5,552 302.1,551.1"><title>右下腹</title></polygon>
+          <text class="fine" x="333" y="534">右下</text>
+          <polygon class="zone fine" data-part="abd_llq" data-side="" points="384.5,505 464.3,505 470.6,552.8 384.5,552"><title>左下腹</title></polygon>
+          <text class="fine" x="437" y="534">左下</text>
+          <polygon class="zone fine" data-part="abd_epi" data-side="" points="356,454.4 413,454.4 406,484 363,484"><title>上腹部</title></polygon>
+          <text class="fine" x="384.5" y="474">上腹</text>
+          <polygon class="zone fine" data-part="abd_peri" data-side="" points="408.5,510.0 406.7,517.7 401.5,524.1 393.7,528.5 384.5,530.0 375.3,528.5 367.5,524.1 362.3,517.7 360.5,510.0 362.3,502.3 367.5,495.9 375.3,491.5 384.5,490.0 393.7,491.5 401.5,495.9 406.7,502.3"><title>臍周</title></polygon>
+          <text class="fine" x="384.5" y="515">臍周</text>
+          <polygon class="zone fine" data-part="genital_m" data-side="" points="350,583 384.5,583 384.5,624 368,614"><title>男性生殖器</title></polygon>
+          <text class="fine" x="371" y="602">男</text>
+          <polygon class="zone fine" data-part="genital_f" data-side="" points="384.5,583 419,583 401,614 384.5,624"><title>女性生殖器</title></polygon>
+          <text class="fine" x="398" y="602">女</text>
         </svg>
       </div>
       <div class="figure-pane">
@@ -331,17 +355,11 @@
           <polygon class="zone" data-part="buttock" data-side="" points="233.2,529.2 225.4,627.4 418.9,627.4 410.6,529.2"><title>臀部</title></polygon>
           <polygon class="zone" data-part="scapula" data-side="left" points="235.4,316.3 237.1,383.1 288.8,383 287.1,316.3"><title>左肩胛</title></polygon>
           <polygon class="zone" data-part="scapula" data-side="right" points="355.5,317 355.6,381.4 404,381.4 403.9,318.6"><title>右肩胛</title></polygon>
-          <polygon class="zone" data-part="foot" data-side="left" points="243.7,970.4 232.7,998.1 234.4,999.8 248.2,1001.5 256.8,1006.7 262,1006.7 263.7,1008.4 279.3,1008.4 286.2,1005 293.8,997.1 290.5,968.8"><title>左足跟</title></polygon>
-          <polygon class="zone" data-part="foot" data-side="right" points="353.8,965.4 348.8,998.8 355.1,1005 362,1008.4 377.5,1008.4 379.2,1006.7 384.4,1006.7 393,1001.5 406.8,999.8 398.9,967.1"><title>右足跟</title></polygon>
+          <polygon class="zone" data-part="heel" data-side="left" points="243.7,970.4 232.7,998.1 234.4,999.8 248.2,1001.5 256.8,1006.7 262,1006.7 263.7,1008.4 279.3,1008.4 286.2,1005 293.8,997.1 290.5,968.8"><title>左足跟</title></polygon>
+          <polygon class="zone" data-part="heel" data-side="right" points="353.8,965.4 348.8,998.8 355.1,1005 362,1008.4 377.5,1008.4 379.2,1006.7 384.4,1006.7 393,1001.5 406.8,999.8 398.9,967.1"><title>右足跟</title></polygon>
           <polygon class="zone" data-part="upper_back" data-side="" points="257.1,296.1 257.1,314.5 285.4,314.5 288.8,381.2 248.7,382.9 233.7,382.9 240.4,437.9 242.1,451.3 398.9,449.6 405.6,407.9 407.2,384.5 383.9,381.2 353.8,382.9 353.8,317 390.5,318.6 393.9,299.5"><title>上背/胸背</title></polygon>
-
-
-
-
-
-
-
-
+          <polygon class="zone fine" data-part="anus" data-side="" points="339.0,604.0 337.6,610.1 333.4,615.3 327.3,618.8 320.0,620.0 312.7,618.8 306.6,615.3 302.4,610.1 301.0,604.0 302.4,597.9 306.6,592.7 312.7,589.2 320.0,588.0 327.3,589.2 333.4,592.7 337.6,597.9"><title>肛門</title></polygon>
+          <text class="fine" x="320" y="609">肛門</text>
         </svg>
       </div>
     </div>
@@ -623,14 +641,21 @@ const INJURY_NAME = {contusion:/contusion/i, abrasion:/abrasion|unspecified supe
   puncture:/puncture|penetrating wound/i, bite:/open bite|other superficial bite/i, insect:/insect bite/i, foreign:/(superficial|with|unspecified|other) foreign body|^foreign body/i,
   dislocation:/dislocation|subluxation|nursemaid/i, crush:/crush/i, amputation:/amputation|avulsion of scalp/i};
 const CHRONIC_RE = /舊傷|疤|後遺|異物感|放射|習慣性|復發|先天|人工|radiation|recurrent|陳舊|慢性|自發|病理|存留|滯留|\bold\b|chronic|spontaneous|pathologic|retained/i;
-const TRAUMATIC_RE = /(?<![非無])(外傷|創傷)|(?<!non-?)\btraumatic\b/i;
+const TRAUMATIC_RE = /(?<![非無])(外傷|創傷)|(?<!non[-\s]?)\btraumatic\b/i;
 const TENDON_CUT_RE = /斷裂|斷掉|撕裂|裂傷|割傷|切割|損傷|受傷|lacerat|ruptur|\btear\b|injur|\bcut\b/i;
 const NERVE_INJ_RE = /損傷|斷裂|受傷|割傷|切斷|injur|lacerat/i;
 const KNEE_LIG_RE = /斷裂|撕裂|扭傷|拉傷|損傷|受傷|tear|ruptur|sprain|injur/i;
+const BURN_RE = /燒燙傷|燙傷|燒傷|灼傷|腐蝕傷|\bburns?\b|\bscald/i;
+const CORROSION_RE = /化學性?|腐蝕|強酸|強鹼|酸|鹼|chemical|corrosi|\bacid\b|alkali/i;
+const NERVE_LESION_RE = /病變|病灶|麻痺|麻痹|壓迫|神經炎/;
+const STING_RE = /叮|螫|蟄|咬|刺|\bstings?\b|\bstung\b/i;
+const TOOTH_RE = /^(?!.*(假牙|植牙|牙冠|牙套|牙橋|乳牙|補牙)).*(牙(?!齦|齒齦|周|槽|關|醫)|\b(tooth|teeth)\b)/i;
 // 口語 → 碼名用字；只在外傷句改寫(官方中文碼名沒有「割傷/舌頭/眉毛」)
 const TRAUMA_LAY = [
+  [/\bnon[-\s]+traumatic\b/gi, "nontraumatic"],
   [/切割傷|割傷|切傷|割到|切到/g, "撕裂傷"],
-  [/舌頭?(?=.*(撕裂|裂傷|咬|挫|擦|燙|灼))/g, "口腔"],
+  [/第?\s*[二三四五2-5]\s*(腳|足)?趾/g, "小腳趾"],
+  [/(舌頭?|牙齦|牙肉)(?=.*(撕裂|裂傷|咬|挫|擦|燙|灼))/g, "口腔"],
   [/眉毛?(?=.*(撕裂|裂傷|挫|擦|血腫))/g, "眼瞼"],
 ];
 // [條件(全部命中), 碼段, 英文碼名用字, 碼名必含(可省)]
@@ -676,10 +701,66 @@ const TRAUMA_RULES = [
   [[/耳/, /異物/], ["T16","S00.45"], "foreign body ear"],
   [[/鼻/, /異物/], ["T17.1","S00.35"], "foreign body nostril nose"],
   [[/眼(?!皮|瞼)/, /異物/], ["T15"], "foreign body external eye unspecified part"],
+  // 2026-12-24 以 CMS 2023 Index／Tabular 逐句核對（魚刺＝Bones in pharynx；牙斷＝Broken tooth；蜂螫＝by venom, accidental）
+  [[TRAUMATIC_RE, /顱內(出血|血腫)/], ["S06.9","S06.36"], "unspecified intracranial injury"],
+  [[/虎頭蜂|大黃蜂|胡蜂|\bhornet/i, STING_RE], ["T63.45"], "toxic effect venom hornets accidental"],
+  [[/黃蜂|長腳蜂|馬蜂|\bwasp/i, STING_RE], ["T63.46"], "toxic effect venom wasps accidental"],
+  [[/蜜蜂|\bbees?\b/i, STING_RE], ["T63.44"], "toxic effect venom bees accidental"],
+  [[/蜂(?!窩)/, STING_RE], ["T63.44","T63.45","T63.46"], "toxic effect venom bees accidental", /accidental/i],
+  [[/^(?!.*趾).*((踩|踏).{0,4}釘|step(ped|ping)? on.{0,6}\bnail)/i], ["S91.3","W45.0"], "puncture wound without foreign body foot", /puncture|^nail/i],
+  [[/^(?!.*(手|指|腳|足|皮膚)).*(魚刺|魚骨|fish ?bone)/i, /食道|esophag/i], ["T18.12"], "food esophagus causing other injury"],
+  [[/^(?!.*(手|指|腳|足|皮膚)).*(魚刺|魚骨|fish ?bone)/i], ["T17.22","T17.32","T18.12"], "food pharynx causing other injury"],
+  [[TOOTH_RE, /斷|崩|碎|缺角|\bbroken\b/i], ["S02.5","K03.81"], "fracture tooth traumatic"],
+  [[TOOTH_RE, /(撞|打|摔|跌).{0,3}(掉|落|鬆)|脫位|脫臼|avuls/i], ["S03.2"], "dislocation tooth"],
+  [[TOOTH_RE, /脫落|掉了/], ["S03.2","K08.0"], "dislocation tooth teeth"],
+  [[/^(?!.*麻(醉|痺|痹|疹|藥|黃|瘋|風)).*((手|腳|指|趾|臉|嘴|唇|舌|臂|腿|肢|身|邊|側|皮膚).{0,3}麻|^(發|刺|酸)?麻(木|感)?$)/], ["R20"], "paresthesia skin"],
+  [[/尺神經/, NERVE_LESION_RE], ["G56.2"], "lesion ulnar nerve"],
+  [[/橈神經/, NERVE_LESION_RE], ["G56.3"], "lesion radial nerve"],
+  [[/腓神經/, NERVE_LESION_RE], ["G57.3"], "lesion lateral popliteal nerve"],
+  [[/眼(睛|白)?(很|好|會|發|變|充)?紅(?!腫|症|斑)|\bred eyes?\b/i], ["H11.43"], "conjunctival hyperemia"],
+  [[/紅眼症/], ["H10.9","H10.3","H10.0"], "unspecified conjunctivitis"],
+  [[/高血壓/, /腦(內|部|實質)?出血/], ["I61"], "nontraumatic intracerebral hemorrhage unspecified"],
+  [[/吸入|呼吸道|氣道/, BURN_RE, CORROSION_RE], ["T27"], "corrosion respiratory tract part unspecified", /^corrosion/i],
+  [[/吸入|呼吸道|氣道/, BURN_RE], ["T27"], "burn respiratory tract part unspecified", /^burn/i],
+  [[/食道/, BURN_RE, CORROSION_RE], ["T28.6"], "corrosion esophagus"],
+  [[/食道/, BURN_RE], ["T28.1"], "burn esophagus"],
+  [[/咽|喉嚨/, BURN_RE, CORROSION_RE], ["T28.5"], "corrosion mouth pharynx"],
+  [[/咽|喉嚨/, BURN_RE], ["T28.0"], "burn mouth pharynx"],
+  [[/^(?!.*[一二三123]\s*度).*曬傷/], ["L55"], "sunburn unspecified"],
+  [[/肛(門|周)/, /膿瘍/], ["K61"], "anal abscess"],
+  [[/^(?!.*(腱|滑囊|關節|骨|肌|深部)).*膿瘍/, /腿|膝|踝|下肢/], ["L02.41"], "cutaneous abscess lower limb", /lower limb|limb, unspecified/i],
+  [[/^(?!.*(腱|滑囊|關節|骨|肌|深部|腋)).*膿瘍/, /臂|肘|腕|上肢/], ["L02.41"], "cutaneous abscess upper limb", /upper limb|limb, unspecified/i],
 ];
+// 蜂窩性組織炎：官方依部位分碼，手/前臂都算上肢、腳/小腿都算下肢（CMS Index: Cellulitis, hand — see upper limb）
+const CELLULITIS_RE = /蜂窩性?組織炎|\bcellulitis\b/i;
+const CELLULITIS_OTHER_RE = /淚|口腔|口底|嘴|咽|喉|扁桃|骨盆|pelvi|肛|直腸|陰莖|陰囊|外陰|乳房|breast/i;
+const CELLULITIS_SITE = [
+  [/眼窩|眼眶(?!周)|(?<!peri)orbital|\borbit\b/i, "H05.01", "orbit"],
+  [/耳|\bear\b/i, "H60.1", "external ear"],
+  [/趾|\btoes?\b/i, "L03.03", "toe"],
+  [/指|\bfingers?\b|\bthumb\b/i, "L03.01", "finger"],
+  [/腋|axilla/i, "L03.11", "axilla"],
+  [/手(?!術)|臂|肘|腕|肩|上肢|\bhand|\barm\b|forearm|wrist|elbow|shoulder|upper (limb|extremity)/i, "L03.11", "upper limb"],
+  [/腳|足|腿|踝|膝|髖|下肢|\bfoot\b|\bfeet\b|\blegs?\b|ankle|knee|thigh|\bcalf\b|lower (limb|extremity)/i, "L03.11", "lower limb"],
+  [/眼|periorbital|preseptal|eyelid/i, "L03.213", "periorbital"],
+  [/臉|面部|顏面|頰|下巴|\bface\b|facial|cheek/i, "L03.211", "face"],
+  [/頭|\bscalp\b|\bhead\b/i, "L03.811", "head"],
+  [/頸|脖|\bneck\b/i, "L03.221", "neck"],
+  [/腹股溝|鼠蹊|\bgroin\b/i, "L03.314", "groin"],
+  [/臍|umbilic/i, "L03.316", "umbilicus"],
+  [/腹|肚|abdom/i, "L03.311", "abdominal wall"],
+  [/會陰|perine/i, "L03.315", "perineum"],
+  [/臀|屁股|buttock/i, "L03.317", "buttock"],
+  [/胸|\bchest\b/i, "L03.313", "chest wall"],
+  [/背|\bback\b/i, "L03.312", "back"],
+];
+// 腳趾沒講哪一趾：官方 Index 挫傷/擦傷/蟲咬/異物歸「較小腳趾」，撕裂/穿刺/骨折另有「未明示腳趾」碼
+const TOE_UNNAMED_RE = /^(?!.*(大|拇|姆|母|小|第).{0,2}趾).*趾/;
+const LOC_RE = /意識|昏迷|consciousness|\bloc\b/i;
+const NO_LOC_RE = /(無|沒有?|未|\bno\b|without|denie[sd])\s*.{0,4}(意識|昏迷|\bloc\b|loss (of )?consc)/i;
+// 這些診斷的「無意識喪失」是編碼條件(第 6 碼 0)，不可當成一般否定句略過；單純頭部外傷不算
+const TBI_RE = /腦震盪|腦挫傷|顱內|腦(內|部|實質)?出血|膜(下|上|外)腔?(出血|血腫)|concussion|(subdural|epidural|subarachnoid|intracerebral|intracranial) h|\b(sdh|edh|sah|ich|tbi)\b/i;
 // 燒燙傷：一般燒燙傷只給 burn 碼；講明化學性/腐蝕才給 corrosion 碼（ICD 是兩套碼）。
-const BURN_RE = /燒燙傷|燙傷|燒傷|灼傷|腐蝕傷|\bburns?\b|\bscald/i;
-const CORROSION_RE = /化學性?|腐蝕|強酸|強鹼|酸|鹼|chemical|corrosi|\bacid\b|alkali/i;
 const BURN_NOT_SKIN_RE = /曬傷|sunburn|食道|咽|喉|呼吸道|吸入|胃|airway|inhal|esophag|pharyn|throat|heartburn/i;
 const BURN_DEGREE = [
   [/三度|3\s*度|第三級|third|3rd/i, "third degree"],
@@ -765,7 +846,7 @@ const PHRASE_CODE = {
   "股骨頸骨折":["S72.009"],"左股骨頸骨折":["S72.002"],"左側股骨頸骨折":["S72.002"],
   "右股骨頸骨折":["S72.001"],"右側股骨頸骨折":["S72.001"],
   "nasal bleeding":["R04.0"],"nose bleeding":["R04.0"],"nosebleed":["R04.0"],"nose bleed":["R04.0"],
-  "gum bleeding":["K06.8"],"gingival bleeding":["K06.8"],"bleeding gum":["K06.8"],"bleeding gums":["K06.8"],
+  "gum bleeding":["K06.8"],"牙齦出血":["K06.8"],"牙齦流血":["K06.8"],"麻疹":["B05.9"],"gingival bleeding":["K06.8"],"bleeding gum":["K06.8"],"bleeding gums":["K06.8"],
   // ask-all P0 臨床安全(2026-06-23)：純關鍵字排序救不了，強制置頂正確碼
   "coma":["R40.20"],                               // 修：原本被 DKA(含 coma 字)蓋過
   "stroke":["I63.9"],                              // 修：原本命中中風症候群/家族史，非腦梗塞
@@ -893,7 +974,7 @@ const FRACTURE_CHIPS = {
 if (typeof module !== "undefined" && module.exports) {
   module.exports = { SEV_ORDER, SYN, STOP, ABBR, QUERY_REWRITES, AMBIGUOUS_ABBR, SAFETY_QUALIFIERS,
     TRAUMA_TYPE, TRAUMA_PART, TRAUMA_MAP, NAMED_BONE,
-    INJURY_NAME, CHRONIC_RE, TRAUMA_LAY, TRAUMA_RULES, BURN_RE, CORROSION_RE, BURN_NOT_SKIN_RE, BURN_DEGREE, BURN_SITE, WOUND_KIND, WOUND_SITE, ABD_QUADRANT, FINGER_NAME, SPECIFIER, EXTRA_SKIP, PHRASE_CODE, FRACTURE_CHIPS };
+    INJURY_NAME, CELLULITIS_RE, CELLULITIS_OTHER_RE, CELLULITIS_SITE, TOE_UNNAMED_RE, LOC_RE, NO_LOC_RE, TBI_RE, CHRONIC_RE, TRAUMA_LAY, TRAUMA_RULES, BURN_RE, CORROSION_RE, BURN_NOT_SKIN_RE, BURN_DEGREE, BURN_SITE, WOUND_KIND, WOUND_SITE, ABD_QUADRANT, FINGER_NAME, SPECIFIER, EXTRA_SKIP, PHRASE_CODE, FRACTURE_CHIPS };
   Object.assign(globalThis, module.exports);
 }
 
@@ -1055,8 +1136,16 @@ function sideWord(q){
 }
 // 外傷慣用語 → {q:英文碼名用字, prefixes, must}。查無規則回 null，照舊走一般搜尋。
 function traumaRule(q){
+  const side=sideWord(q);
+  if(CELLULITIS_RE.test(q)&&!CELLULITIS_OTHER_RE.test(q)){
+    const site=CELLULITIS_SITE.find(([re])=>re.test(q));
+    if(!site) return null;
+    const limb=/ limb$/.test(site[2]);   // 四肢沒講左右→「肢體未明示部位」先，不替使用者猜側別
+    return {prefixes:[site[1]],must:limb?new RegExp("^cellulitis.*("+site[2]+"|part of limb)","i"):site[2]==="axilla"?/^cellulitis.*axilla/i:/cellulitis/i,
+      q:[site[2]==="periorbital"?"periorbital cellulitis":"cellulitis "+(limb&&!side?"unspecified part limb":site[2]),side].filter(Boolean).join(" ")};
+  }
   if(CHRONIC_RE.test(q)) return null;
-  const side=sideWord(q), finger=(FINGER_NAME.find(([re])=>re.test(q))||[])[1]||"";
+  const finger=(FINGER_NAME.find(([re])=>re.test(q))||[])[1]||"";
   const make=(prefixes,words,must)=>({prefixes,must,q:[words,side].filter(Boolean).join(" ")});
   // 沒講哪一指：未明示手指排第一（該碼不分左右），其餘只留同側各指供選
   const anyFinger=(prefixes,words,must)=>({prefixes,q:words,
@@ -1086,6 +1175,14 @@ function traumaRule(q){
   }
   if(/指甲|\bnail\b/i.test(q)&&finger&&/撕裂|裂傷|割傷|lacerat/i.test(q))
     return make(["S61.1","S61.3"],"laceration without foreign body damage nail "+finger,/laceration/i);
+  if(TOE_UNNAMED_RE.test(q)){
+    const type=(TRAUMA_TYPE.find(([re])=>re.test(q))||[])[1];
+    if(type==="fracture"&&!/端|段|節|移位/.test(q)) return make(["S92.9","S92.4","S92.5"],"unspecified fracture toe",/toe/i);
+    if(type==="contusion"||type==="abrasion") return make(TRAUMA_MAP.toe[type],type+" lesser toe without damage nail",INJURY_NAME[type]);
+    const kind=WOUND_KIND.find(([re])=>re.test(q)), open=kind&&kind[2][0]==="open"||type==="laceration";
+    if(open) return {prefixes:["S91.1","S91.2"],q:(kind?kind[3]:"laceration without foreign body")+" unspecified toe without damage nail",
+      must:[kind?kind[1]:INJURY_NAME.laceration,side==="left"||side==="right"?new RegExp("unspecified toe|"+side):null].filter(Boolean)};
+  }
   if(!hasCJK(q)&&!/\bstab/i.test(q)) return null;   // 英文句原本就對得到官方碼名，且 dog bite 等要保留外因碼
   const part=finger?"finger":traumaPart(q);
   const kind=WOUND_KIND.find(([re])=>re.test(q));
@@ -1290,13 +1387,14 @@ function analyzeQuery(q){
     const negAnywhere=/\b(?:denies?|denied|negative\s+for|(?:no|without)\s+evidence\s+of|absence\s+of|ruled?\s+out)\b/i;
     const negZhAnywhere=/(?:否認|否定|未見|未發現|已排除|排除)/;
     // 只在逗號後明確另起否定/不確定 assertion 時保留前段；一般 ICD 描述中的逗號不拆。
+    const locKept=m=>LOC_RE.test(m[2])&&TBI_RE.test(m[1]);   // 腦震盪等的「無意識喪失」是編碼條件，不略過
     const scoped=clause.match(/^(.*?)[,，]\s*(.+)$/);
     if(scoped&&scoped[1].trim()){
       const tail=scoped[2].trim(), tailLow=tail.toLowerCase();
       if(uncertainEn.test(tailLow)||uncertainZh.test(tail)){
         clause=scoped[1].trim(); low=clause.toLowerCase();
         warnings.push("已略過逗號後的不確定診斷：「"+tail+"」；請確認為確診後再查碼。");
-      }else if(negEn.test(tailLow)||negZh.test(tail)){
+      }else if((negEn.test(tailLow)||negZh.test(tail))&&!locKept(scoped)){
         clause=scoped[1].trim(); low=clause.toLowerCase();
         warnings.push("已略過逗號後的否定診斷：「"+tail+"」。");
       }
@@ -1320,11 +1418,13 @@ function analyzeQuery(q){
     // 句中否定：保留否定詞前的確診/症狀，捨棄後段；ICD 常見的 without qualifier 則完整保留。
     let cut=clause.match(/^(.*?)(?:\s+|[,，]\s*)(?:no\b|denies?\b|negative\s+for\b|(?:no|without)\s+evidence\s+of\b)(.+)$/i);
     if(cut && cut[1].trim()){
-      clause=cut[1].trim();
-      warnings.push("已略過句中的否定內容：「"+cut[2].trim()+"」。");
+      if(!locKept(cut)){
+        clause=cut[1].trim();
+        warnings.push("已略過句中的否定內容：「"+cut[2].trim()+"」。");
+      }
     }else{
       cut=clause.match(/^(.*?)(?:[,，]\s*|\s+)(?:無|否認|未見|未發現|排除)(.+)$/);
-      if(cut && cut[1].trim()){
+      if(cut && cut[1].trim() && !locKept(cut)){
         clause=cut[1].trim();
         warnings.push("已略過句中的否定內容：「"+cut[2].trim()+"」。");
       }
@@ -1509,6 +1609,7 @@ function searchCore(IDX,q,scope,prefixes){
   // 外傷語意層：打字命中「傷型+部位」→ 套碼段白名單(同小人圖硬過濾)。小人圖點擊(explicitPf)優先。
   const rule = explicitPf ? null : traumaRule(q);
   if(rule){
+    if(LOC_RE.test(q)&&rule.prefixes.every(p=>p.startsWith("S06"))) rule.q+=NO_LOC_RE.test(q)?" without loss consciousness":" with loss consciousness unspecified duration";
     const hit=searchCore(IDX,rule.q,scope,narrowPrefixes(IDX,rule.prefixes,rule.must));
     if(hit.length) return hit;
   }
@@ -1551,6 +1652,14 @@ function searchCore(IDX,q,scope,prefixes){
       || (b[1].unspec?1:0)-(a[1].unspec?1:0) || (a[2]||0)-(b[2]||0)
       || injuryOther(a[1])-injuryOther(b[1])   // 外傷碼沒講型別時「未明示」先於「其他特定」
       || a[1].e.c.length-b[1].e.c.length || a[1].e.c.localeCompare(b[1].e.c));
+    // 顱內損傷沒講意識狀態：官方 NOS 歸「意識喪失狀態不詳」(Tabular S06.5XA 等)，同一組裡排到「伴有意識喪失」前面
+    if(hasText){
+      const loc=!LOC_RE.test(q)?"A":NO_LOC_RE.test(q)?"0":"9";
+      for(const nos of res.filter(r=>/^S06\./.test(r[1].e.c)&&r[1].e.c.endsWith(loc)&&r[1].hay.includes("consciousness"))){
+        const from=res.indexOf(nos), to=res.findIndex(r=>r[1].e.c.slice(0,-1)===nos[1].e.c.slice(0,-1));
+        if(to<from) res.splice(to,0,...res.splice(from,1));
+      }
+    }
     return res;
   }
   const pf = explicitPf || traumaPf;
@@ -1802,9 +1911,9 @@ const PART_LABEL={
   chest:"胸部",chest_front:"前胸壁/乳房",chest_back:"後胸壁",
   abdomen:"腹部",abdomen_front:"前腹壁",
   back_upper:"上背/胸背",upper_back:"上背/胸背",thoracic_spine:"胸椎/胸髓",
-  back_lower:"下背/腰背",lower_back:"下背/腰",hip:"髖部",buttock:"臀部",
+  back_lower:"下背/腰背",lower_back:"下背/腰",hip:"髖部",pelvis:"骨盆",buttock:"臀部",
   scapula:"肩胛",achilles:"跟腱",
-  shoulder:"肩部",upper_arm:"上臂",elbow:"肘部",forearm:"前臂",wrist:"手腕",hand:"手部",palm:"手掌/掌骨",thumb:"拇指",index_finger:"食指",middle_finger:"中指",ring_finger:"無名指",little_finger:"小指",fingers:"手指（未分指）",breast:"乳房",penis:"陰莖",scrotum:"陰囊/睪丸",vulva:"外陰/陰道",anus:"肛門",
+  shoulder:"肩部",upper_arm:"上臂",elbow:"肘部",forearm:"前臂",wrist:"手腕",hand:"手部",palm:"手掌/掌骨",thumb:"拇指",index_finger:"食指",middle_finger:"中指",ring_finger:"無名指",little_finger:"小指",fingers:"手指（未分指）",breast:"乳房",penis:"陰莖",scrotum:"陰囊/睪丸",vulva:"外陰/陰道",genital_m:"男性生殖器",genital_f:"女性生殖器",anus:"肛門",
   abd_ruq:"右上腹",abd_luq:"左上腹",abd_rlq:"右下腹",abd_llq:"左下腹",abd_epi:"上腹部",abd_peri:"臍周",
   thigh:"大腿",knee:"膝部",lower_leg:"小腿",ankle:"踝部",foot:"足背/足掌",heel:"腳跟",great_toe:"大腳趾",lesser_toes:"其他腳趾"
 };
@@ -1919,7 +2028,7 @@ const ANATOMICAL_MAP={
   chest:injuryMap(["S20.0","S20.1","S20.21","S20.3"],["S21.0","S21.1","S21.3"],["S22.2","S22.3","S22.4","S22.5"],"S23","front wall thorax breast","rib thorax"),   // 骨折優先肋骨(S22.3)非胸骨
   chest_front:injuryMap(["S20.0","S20.1","S20.21","S20.3"],["S21.0","S21.1","S21.3"],["S22.2","S22.3","S22.4","S22.5"],"S23","front wall thorax breast","rib thorax"),
   chest_back:injuryMap(["S20.22","S20.4"],["S21.2","S21.4"],["S22.3","S22.4","S22.5"],"S23","back wall thorax rib"),
-  abdomen:injuryMap(["S30.1","S30.811"],"S31.1","S32","S33","abdominal wall","unspecified parts lumbosacral spine pelvis"),
+  abdomen:injuryMap(["S30.1","S30.811"],"S31.1",NO_MATCH_PREFIX,NO_MATCH_PREFIX,"abdominal wall","unspecified parts lumbosacral spine pelvis"),
   abdomen_front:injuryMap(["S30.1","S30.811"],"S31.1","S32","S33","abdominal wall","unspecified parts lumbosacral spine pelvis"),
   back_upper:injuryMap("S20","S21","S22","S23","thoracic back"),
   upper_back:injuryMap(["S20.22","S20.4"],["S21.2","S21.4"],"S22","S23","upper back thoracic back"),
@@ -1931,13 +2040,13 @@ const ANATOMICAL_MAP={
     sprain:injuryEntry("S23","thoracic spine")
   },
   back_lower:injuryMap("S30","S31","S32","S33","low back lumbar"),
-  lower_back:injuryMap(["S30.0","S30.810"],"S31.0",["S32.0","S32.1","S32.2"],"S33","lower back lumbar sacrum coccyx"),
-  buttock:injuryMap(["S30.0","S30.810"],"S31.8","S32","S33","buttock pelvis"),
-  scapula:injuryMap("S40","S41","S42.1","S43.31","scapula shoulder"),
+  lower_back:injuryMap(["S30.0","S30.810"],"S31.0",["S32.0","S32.1","S32.2"],"S33","lower back lumbar sacrum coccyx","unspecified lumbar vertebra"),
+  buttock:injuryMap(["S30.0","S30.810"],"S31.8","S32",NO_MATCH_PREFIX,"buttock pelvis"),
+  scapula:injuryMap("S40","S41","S42.1","S43.8","scapula shoulder"),
   shoulder:injuryMap("S40","S41","S42","S43","shoulder"),
-  upper_arm:injuryMap("S40","S41","S42","S43","upper arm"),
+  upper_arm:injuryMap("S40","S41","S42",NO_MATCH_PREFIX,"upper arm"),
   elbow:injuryMap("S50","S51",["S42.4","S52"],"S53","elbow","elbow forearm humerus"),   // +S42.4 肱骨遠端/髁上
-  forearm:injuryMap("S50","S51","S52","S53","forearm"),
+  forearm:injuryMap("S50","S51","S52",NO_MATCH_PREFIX,"forearm"),
   wrist:injuryMap("S60","S61",["S52.5","S52.6","S62"],"S63","wrist","wrist distal radius"),   // +S52.5/.6 橈/尺骨遠端(Colles)
   hand:injuryMap("S60","S61","S62","S63","hand"),
   palm:{
@@ -1961,9 +2070,9 @@ const ANATOMICAL_MAP={
   fingers:fingerMap("unspecified finger"),
   hip:injuryMap(["S70.0","S70.2"],"S71.0",["S72.0","S72.1","S72.2"],"S73","hip","unspecified part neck femur"),   // 骨折：官方索引 hip→股骨頸
   pelvis:injuryMap(["S30.0","S30.810"],"S31.0",["S32.1","S32.2","S32.3","S32.4","S32.5","S32.6","S32.7","S32.8","S32.9"],"S33","pelvis pelvic ring sacrum coccyx pubis","unspecified parts lumbosacral spine pelvis"),   // 骨盆環(排除 S32.0 腰椎),與 hip/股骨 S70-73 區隔
-  thigh:injuryMap(["S70.1","S70.3"],"S71.1","S72","S73","thigh"),
+  thigh:injuryMap(["S70.1","S70.3"],"S71.1","S72",NO_MATCH_PREFIX,"thigh"),
   knee:injuryMap("S80","S81",["S82.0","S82.1","S72.4"],"S83","knee","knee patella"),   // +S82.1 脛骨近端/S72.4 股骨遠端;sprain 放寬 S83
-  lower_leg:injuryMap("S80","S81","S82","S83","lower leg"),
+  lower_leg:injuryMap("S80","S81","S82",NO_MATCH_PREFIX,"lower leg"),
   achilles:injuryMap(NO_MATCH_PREFIX,"S86.0","S86.0","S86.0","achilles tendon"),
   ankle:injuryMap("S90","S91",["S82.5","S82.6","S82.8"],"S93","ankle malleolus"),   // 骨折=內/外踝(S82),非 S92 足骨
   foot:injuryMap("S90","S91","S92","S93","foot"),
@@ -2046,6 +2155,8 @@ skinPart("breast","S20.0","S20.1","S21.0","breast","chest wall");
 skinPart("penis","S30.21","S30.812","S31.2","penis","male genital region");
 skinPart("scrotum","S30.22","S30.813","S31.3","scrotum testes","male genital region");
 skinPart("vulva","S30.23","S30.814","S31.4","vagina vulva","female genital region");
+skinPart("genital_m","S30.20","S30.81","S31.5","unspecified external genital organs male","male genital region",/, male/i);
+skinPart("genital_f","S30.20","S30.81","S31.5","unspecified external genital organs female","female genital region",/, female/i);
 skinPart("anus","S30.0","S30.817","S31.83","anus","buttock");
 for(const [part,q] of [["abd_ruq","right upper quadrant"],["abd_luq","left upper quadrant"],["abd_rlq","right lower quadrant"],["abd_llq","left lower quadrant"],["abd_epi","epigastric region"],["abd_peri","periumbilic region"]])
   ANATOMICAL_MAP[part]={laceration:injuryEntry(["S31.1","S31.6"],"abdominal wall "+q,new RegExp(q,"i"))};
@@ -2054,7 +2165,7 @@ const FINGERS=["index_finger","middle_finger","ring_finger","little_finger","fin
 const SUPERFICIAL={   // 部位 → [表淺傷碼段, 碼名必含]
   head:["S00.0"],occiput:["S00.0"],forehead:["S00.8"],face:["S00.8"],jaw:["S00.8"],eye:["S00.2"],nose:["S00.3"],ear:["S00.4"],mouth_lip:["S00.5",/\blip\b/i],oral:["S00.5",/oral cavity/i],
   neck:["S10"],chest:["S20.3"],breast:["S20.1"],upper_back:["S20.4"],abdomen:["S30.8",/abdominal wall/i],lower_back:["S30.8",/lower back/i],buttock:["S30.8",/lower back/i],pelvis:["S30.8",/lower back/i],
-  penis:["S30.8",/penis/i],scrotum:["S30.8",/scrotum/i],vulva:["S30.8",/vulva/i],anus:["S30.8",/anus/i],
+  penis:["S30.8",/penis/i],scrotum:["S30.8",/scrotum/i],vulva:["S30.8",/vulva/i],genital_m:["S30.8",/, male/i],genital_f:["S30.8",/, female/i],anus:["S30.8",/anus/i],
   scapula:["S40.2"],shoulder:["S40.2"],upper_arm:["S40.8"],elbow:["S50.3"],forearm:["S50.8"],wrist:["S60.8"],hand:["S60.5"],palm:["S60.5"],thumb:["S60.3"],
   hip:["S70.2"],thigh:["S70.3"],knee:["S80.2"],lower_leg:["S80.8"],ankle:["S90.5"],foot:["S90.8"],heel:["S90.8"],great_toe:["S90.4",/great toe/i],lesser_toes:["S90.4",/lesser toe/i],
 };
@@ -2083,7 +2194,7 @@ addType("dislocation",[["face","S03.0","jaw"],["jaw","S03.0","jaw"],["neck","S13
   ["elbow",["S53.0","S53.1"],"ulnohumeral joint"],["wrist","S63.0","wrist hand"],["hand",["S63.0","S63.1","S63.2"],"wrist hand"],["thumb","S63.1","thumb"],...FINGERS.map(f=>[f,"S63.2",ANATOMICAL_MAP[f].abrasion.q]),
   ["hip","S73.0","hip"],["knee",["S83.0","S83.1"],"knee"],["ankle","S93.0","ankle joint"],["foot",["S93.3","S93.1"],"foot"],["great_toe","S93.1","great toe"],["lesser_toes","S93.1","lesser toe"]]);
 addType("crush",[["head",["S07.1","S07.8","S07.9"],"head part unspecified"],["face","S07.0","face"],["neck","S17","neck part unspecified"],["chest","S28.0","chest"],["abdomen","S38.1","abdomen"],["lower_back","S38.1","lower back"],["pelvis",["S38.1","S38.0"],"abdomen lower back pelvis"],
-  ["penis","S38.01","penis"],["scrotum","S38.02","scrotum testis"],["vulva","S38.03","vulva"],["shoulder","S47","shoulder upper arm"],["upper_arm","S47","shoulder upper arm"],["elbow","S57.0","elbow"],["forearm","S57.8","forearm"],["wrist",["S67.3","S67.4"],"wrist"],
+  ["penis","S38.01","penis"],["scrotum","S38.02","scrotum testis"],["vulva","S38.03","vulva"],["genital_m","S38.001","male"],["genital_f","S38.002","female"],["shoulder","S47","shoulder upper arm"],["upper_arm","S47","shoulder upper arm"],["elbow","S57.0","elbow"],["forearm","S57.8","forearm"],["wrist",["S67.3","S67.4"],"wrist"],
   ["hand",["S67.2","S67.4"],"hand"],["palm","S67.2","hand"],["thumb","S67.0","thumb"],...FINGERS.map(f=>[f,"S67.1",ANATOMICAL_MAP[f].abrasion.q]),["hip",["S77.0","S77.2"],"hip"],["thigh",["S77.1","S77.2"],"thigh"],["knee","S87.0","knee"],["lower_leg","S87.8","lower leg"],
   ["ankle","S97.0","ankle"],["foot",["S97.8","S97.1"],"foot"],["heel","S97.8","foot"],["great_toe","S97.11","great toe"],["lesser_toes","S97.12","lesser toe"]]);
 addType("amputation",[["head","S08.0","avulsion scalp"],["face",["S08.1","S08.8"],"other part head"],["ear","S08.1","ear"],["nose","S08.81","nose"],["chest",["S28.1","S28.2"],"part thorax"],["breast","S28.2","breast"],["penis","S38.22","penis"],["scrotum","S38.23","scrotum testis"],["vulva","S38.21","female external genital"],
@@ -2180,7 +2291,7 @@ const FRACTURE_REFINES={
 const PART_REFINES={   // 第一個都是「不分」＝剛才點的整個部位；沒有該傷型碼的選項不顯示
   chest:{title:"胸部細分",opts:[["chest","不分"],["breast","乳房"]]},
   abdomen:{title:"腹部細分",opts:[["abdomen","不分"],["abd_ruq","右上"],["abd_luq","左上"],["abd_rlq","右下"],["abd_llq","左下"],["abd_epi","上腹"],["abd_peri","臍周"]]},
-  pelvis:{title:"骨盆/會陰細分",opts:[["pelvis","不分"],["penis","陰莖"],["scrotum","陰囊/睪丸"],["vulva","外陰/陰道"]]},
+  pelvis:{title:"骨盆/會陰細分",opts:[["pelvis","不分"],["genital_m","男性生殖器（不分）"],["penis","陰莖"],["scrotum","陰囊/睪丸"],["genital_f","女性生殖器（不分）"],["vulva","外陰/陰道"]]},
   buttock:{title:"臀部細分",opts:[["buttock","不分"],["anus","肛門"]]},
   face:{
     title:"臉部細分",
@@ -2219,6 +2330,22 @@ const PART_REFINES={   // 第一個都是「不分」＝剛才點的整個部位
     ],
   },
 };
+// 圖上的小區塊 → 所屬大部位；小區塊沒有該傷型的碼(如象限的挫傷)就用大部位的
+const FINE_PARENT={breast:"chest",abd_ruq:"abdomen",abd_luq:"abdomen",abd_rlq:"abdomen",abd_llq:"abdomen",abd_epi:"abdomen",abd_peri:"abdomen",genital_m:"pelvis",genital_f:"pelvis",anus:"buttock",heel:"foot"};
+function zonePart(part,injury){
+  return FINE_PARENT[part]&&figurePrefixes(ANATOMICAL_MAP[part][injury],injury)[0]===NO_MATCH_PREFIX ? FINE_PARENT[part] : part;
+}
+// 只亮有這種傷型碼的部位(2026-12-24)：沒有碼的不上色也點不到；多部位模式已選的照樣顯示
+function markZones(){
+  let hidden=0;
+  document.querySelectorAll(".zone").forEach(z=>{
+    const own=z.dataset.part, part=z.classList.contains("fine")?own:zonePart(own,traumaInjury);
+    const none=figurePrefixes(ANATOMICAL_MAP[part][traumaInjury],traumaInjury)[0]===NO_MATCH_PREFIX;
+    z.classList.toggle("none",none); z.setAttribute("aria-disabled",String(none)); z.setAttribute("tabindex",none?"-1":"0");
+    if(none&&!z.classList.contains("fine")) hidden++;
+  });
+  document.getElementById("zoneHint").textContent=hidden?`只亮有「${INJURY_LABEL[traumaInjury]}」碼的部位`:"";
+}
 function setTraumaVisible(show){
   traumaPanel.classList.toggle("hide",!show);
   openTraumaBtn.classList.toggle("show",!show);
@@ -2303,7 +2430,7 @@ function applyPartSelection(part,side){
   updateTraumaState(`${INJURY_LABEL[traumaInjury]} · ${side ? SIDE_LABEL[side] : "未指定側別"} · ${PART_LABEL[part]}`);
   return prefixes;
 }
-function showPartRefine(part,side){
+function showPartRefine(part,side,picked=part){   // picked：圖上直接點到的小區塊
   const cfg=PART_REFINES[part];
   if(!cfg) return false;
   const opts=cfg.opts.filter(([p])=>p===part||figurePrefixes(ANATOMICAL_MAP[p][traumaInjury],traumaInjury)[0]!==NO_MATCH_PREFIX);
@@ -2311,7 +2438,7 @@ function showPartRefine(part,side){
   activeRefine={kind:"part",part,side};
   const sideText=side ? SIDE_LABEL[side] : "未指定側別";
   refineTitle.innerHTML=`<b>${cfg.title}</b> · ${sideText}`;
-  refineSeg.innerHTML=opts.map(([nextPart,label],i)=>`<button type="button" class="${i===0?'on':''}" data-part="${nextPart}">${label}</button>`).join("");
+  refineSeg.innerHTML=opts.map(([nextPart,label])=>`<button type="button" class="${nextPart===picked?'on':''}" data-part="${nextPart}">${label}</button>`).join("");
   refinePanel.classList.remove("hide");
   refineSeg.querySelectorAll("button").forEach(b=>b.onclick=()=>{
     refineSeg.querySelectorAll("button").forEach(x=>x.classList.remove("on"));
@@ -2320,13 +2447,13 @@ function showPartRefine(part,side){
   });
   return true;
 }
-function showFractureRefine(part,side,prefixes){
+function showFractureRefine(part,side,prefixes,picked){
   const cfg=FRACTURE_REFINES[part];
   if(!cfg) return;
   activeRefine={kind:"fracture",part,side,prefixes};
   const sideText=side ? SIDE_LABEL[side] : "未指定側別";
   refineTitle.innerHTML=`<b>${cfg.title}</b> · ${sideText}`;
-  refineSeg.innerHTML=cfg.opts.map(([term,label,optPrefixes],i)=>`<button type="button" class="${i===0?'on':''}" data-term="${term}" data-prefixes="${(optPrefixes||prefixes||[]).join(",")}">${label}</button>`).join("");
+  refineSeg.innerHTML=cfg.opts.map(([term,label,optPrefixes],i)=>`<button type="button" class="${(picked?term===picked:i===0)?'on':''}" data-term="${term}" data-prefixes="${(optPrefixes||prefixes||[]).join(",")}">${label}</button>`).join("");
   refinePanel.classList.remove("hide");
   refineSeg.querySelectorAll("button").forEach(b=>b.onclick=()=>{
     refineSeg.querySelectorAll("button").forEach(x=>x.classList.remove("on"));
@@ -2340,25 +2467,26 @@ function updateTraumaState(extra){
   state.textContent = extra || `${INJURY_LABEL[traumaInjury]} · ${SIDE_LABEL[traumaSideMode]}`;
 }
 function chooseSeg(container,attr,value){
-  document.querySelectorAll(`#${container} button`).forEach(b=>{const on=b.dataset[attr]===value;b.classList.toggle("on",on);b.setAttribute("aria-pressed",String(on));});
+  document.querySelectorAll(`#${container} button`).forEach(b=>{if(!(attr in b.dataset))return; const on=b.dataset[attr]===value;b.classList.toggle("on",on);b.setAttribute("aria-pressed",String(on));});
 }
 document.getElementById("moreInj").onclick=e=>{
   const on=document.getElementById("injurySeg").classList.toggle("showx");
   e.currentTarget.textContent=on?"其他傷型 ▴":"其他傷型 ▾"; e.currentTarget.setAttribute("aria-expanded",String(on));
 };
 document.querySelectorAll("#injurySeg [data-injury]").forEach(b=>b.onclick=()=>{
-  traumaInjury=b.dataset.injury; chooseSeg("injurySeg","injury",traumaInjury);
+  traumaInjury=b.dataset.injury; chooseSeg("injurySeg","injury",traumaInjury); markZones();
   hideChips();hideRefine();
   // 多部位模式下每筆記自己的傷型，換傷型只影響「接下來新點的部位」，不重算已選清單
   if(multiMode){ updateTraumaState(`多部位模式 · 新增：${INJURY_LABEL[traumaInjury]}`); }
   else updateTraumaState();
 });
-document.querySelectorAll("#sideSeg button").forEach(b=>b.onclick=()=>{
+document.querySelectorAll("#sideSeg [data-side-mode]").forEach(b=>b.onclick=()=>{
   traumaSideMode=b.dataset.sideMode; chooseSeg("sideSeg","sideMode",traumaSideMode); updateTraumaState();
   hideChips();hideRefine();
 });
 document.querySelectorAll(".zone").forEach(z=>z.addEventListener("click",()=>{
-  const part=z.dataset.part;
+  if(z.classList.contains("none")) return;
+  const part=zonePart(z.dataset.part,traumaInjury);
   const autoSide=z.dataset.side || "";
   const side = traumaSideMode==="auto" ? autoSide : traumaSideMode==="none" ? "" : traumaSideMode;
   if(multiMode){   // 多部位模式：點了累積、再點取消，不收合面板、不跑單選查詢
@@ -2383,11 +2511,12 @@ document.querySelectorAll(".zone").forEach(z=>z.addEventListener("click",()=>{
   z.classList.add("on");
   hideRefine();
   hideChips();
-  const prefixes=applyPartSelection(part,side);
+  applyPartSelection(part,side);
   setTraumaVisible(false);
-  if(traumaInjury==="fracture" && FRACTURE_CHIPS[part]) showFractureChips(part,side);
-  if(traumaInjury==="fracture" && FRACTURE_REFINES[part]) showFractureRefine(part,side,prefixes);
-  else showPartRefine(part,side);
+  const base=FINE_PARENT[part]||part;
+  if(traumaInjury==="fracture" && FRACTURE_CHIPS[base]) showFractureChips(base,side);
+  if(traumaInjury==="fracture" && FRACTURE_REFINES[base]) showFractureRefine(base,side,figurePrefixes(ANATOMICAL_MAP[base].fracture,"fracture"),part==="heel"?"calcaneus":"");
+  else showPartRefine(base,side,part);
 }));
 document.getElementById("clearTrauma").onclick=()=>{
   document.querySelectorAll(".zone").forEach(x=>x.classList.remove("on"));
@@ -2396,11 +2525,20 @@ document.getElementById("clearTrauma").onclick=()=>{
   toggleClearBtn();
   if(multiMode){ multiSel=[]; renderMulti(); updateTraumaState(`多部位模式 · 新增：${INJURY_LABEL[traumaInjury]}`); }
   else updateTraumaState();
+  setFine(false);
   setTraumaVisible(true);
   hideRefine();
   hideChips();
   search("");
 };
+// 軀幹細分：兩張圖只顯示軀幹(放大約 2 倍)，小區塊才點得準
+const fineTog=document.getElementById("fineTog");
+function setFine(on){
+  fineTog.classList.toggle("on",on); fineTog.setAttribute("aria-pressed",String(on));
+  document.querySelector(".figure-grid").classList.toggle("showfine",on);
+  document.querySelectorAll(".body-svg").forEach((s,i)=>s.setAttribute("viewBox",on?["214 288 341 341","150 288 341 341"][i]:"0 0 724 1086"));
+}
+fineTog.onclick=()=>setFine(!fineTog.classList.contains("on"));
 
 // ===== 多部位模式：一次點多個部位，逐部位建議碼，一鍵全部加入多碼籃 =====
 let multiMode=false, multiSel=[];   // {part, side, injury, zone:熱區元素}
@@ -2497,10 +2635,11 @@ clearQ.onclick=()=>{ qel.value=""; ACTIVE_PREFIXES=null; hideRefine();hideChips(
 document.getElementById("traumaTitle").onclick=()=>setTraumaVisible(false);
 document.querySelectorAll(".seg button").forEach(b=>b.setAttribute("aria-pressed",String(b.classList.contains("on"))));
 document.querySelectorAll(".zone").forEach(z=>{
-  z.setAttribute("role","button");z.setAttribute("tabindex","0");
+  z.setAttribute("role","button");
   z.setAttribute("aria-label",(SIDE_LABEL[z.dataset.side]||"")+(PART_LABEL[z.dataset.part]||z.dataset.part));
   z.addEventListener("keydown",event=>{if(event.key==="Enter"||event.key===" "){event.preventDefault();z.dispatchEvent(new MouseEvent("click",{bubbles:true}));}});
 });
+markZones();
 const traumaTitle=document.getElementById("traumaTitle");
 traumaTitle.setAttribute("role","button");traumaTitle.setAttribute("tabindex","0");
 traumaTitle.addEventListener("keydown",event=>{if(event.key==="Enter"||event.key===" "){event.preventDefault();setTraumaVisible(false);openTraumaBtn.focus();}});
