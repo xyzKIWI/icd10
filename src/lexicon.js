@@ -234,7 +234,9 @@ const TRAUMA_MAP = {
 // 中文外傷句靠「字數比例」排序會滑到腐蝕傷/自發性斷裂/病理性骨折/非創傷性出血。
 // 這裡把慣用語直接轉成「碼段白名單 + 官方英文碼名用字」，再交回同一套排序。
 // 傷型(挫/擦)要求碼名真的有該傷型：S00/S30/S90 的表淺碼段同時裝挫傷、擦傷、蟲咬、異物。
-const INJURY_NAME = {contusion:/contusion/i, abrasion:/abrasion|unspecified superficial/i};
+const INJURY_NAME = {contusion:/contusion/i, abrasion:/abrasion|unspecified superficial/i,
+  puncture:/puncture|penetrating wound/i, bite:/open bite|other superficial bite/i, insect:/insect bite/i, foreign:/(superficial|with|unspecified|other) foreign body|^foreign body/i,
+  dislocation:/dislocation|subluxation|nursemaid/i, crush:/crush/i, amputation:/amputation|avulsion of scalp/i};
 const CHRONIC_RE = /舊傷|疤|後遺|異物感|放射|習慣性|復發|先天|人工|radiation|recurrent|陳舊|慢性|自發|病理|存留|滯留|\bold\b|chronic|spontaneous|pathologic|retained/i;
 const TRAUMATIC_RE = /(?<![非無])(外傷|創傷)|(?<!non-?)\btraumatic\b/i;
 const TENDON_CUT_RE = /斷裂|斷掉|撕裂|裂傷|割傷|切割|損傷|受傷|lacerat|ruptur|\btear\b|injur|\bcut\b/i;
@@ -250,6 +252,7 @@ const TRAUMA_LAY = [
 const TRAUMA_RULES = [
   [[/多處外傷|多重外傷|多重創傷|多發性(外傷|創傷)|multiple (trauma|injur)|polytrauma/i], ["T07"], "multiple injuries"],
   [[/角膜/, /擦傷|刮傷|磨損|破皮|破損/], ["S05.0"], "corneal abrasion"],
+  [[/^(?!.*(拇|食|中|無名|小)指).*(手指|指頭|斷指)/, /截斷|截肢|離斷|斷指/], ["S68.6","S68.1"], "complete transphalangeal amputation FINGER"],
   [[/踝/, /扭傷/], ["S93.4"], "sprain unspecified ligament ankle"],
   [[/尾椎|尾骨/, /骨折/], ["S32.2"], "fracture coccyx"],
   [[/薦椎|薦骨|骶骨/, /骨折/], ["S32.1"], "unspecified fracture sacrum"],

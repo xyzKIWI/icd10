@@ -16,8 +16,8 @@ function loadTraumaMap(){
   const end=template.indexOf('let traumaInjury=');
   assert.notEqual(start,-1,'找不到 injuryEntry');
   assert.notEqual(end,-1,'找不到 trauma state');
-  vm.runInContext(`${template.slice(start,end)}\nglobalThis.__map=ANATOMICAL_MAP;globalThis.__noMatch=NO_MATCH_PREFIX;globalThis.__figurePrefixes=figurePrefixes;`,context);
-  return {map:context.__map,noMatch:context.__noMatch,figurePrefixes:context.__figurePrefixes};
+  vm.runInContext(`${template.slice(start,end)}\nglobalThis.__map=ANATOMICAL_MAP;globalThis.__noMatch=NO_MATCH_PREFIX;globalThis.__figurePrefixes=figurePrefixes;globalThis.__figureQuery=figureQuery;`,context);
+  return {map:context.__map,noMatch:context.__noMatch,figurePrefixes:context.__figurePrefixes,figureQuery:context.__figureQuery};
 }
 function setup(){
   const nodes={out:{innerHTML:''},status:{textContent:''},code0:{dataset:{code:''}}};
@@ -40,13 +40,14 @@ test('bone-specific trauma sort terms are fracture-only',()=>{
   assert.equal(map.knee.fracture.q,'knee patella');
 });
 test('all valid trauma body-map part, injury and side combinations have results',()=>{
-  const {map,noMatch,figurePrefixes}=loadTraumaMap();
+  const {map,noMatch,figurePrefixes,figureQuery}=loadTraumaMap();
   const sides=['','left','right','bilateral'];
   for(const [part,injuries] of Object.entries(map)){
     for(const [injury,config] of Object.entries(injuries)){
       if(!config.prefixes.length||config.prefixes.includes(noMatch)) continue;
       for(const side of sides){
-        const query=[injury,side,config.q].filter(Boolean).join(' ');
+        const query=figureQuery(injury,side,config.q),analysis=core.analyzeQuery(query);
+        if(side!=='bilateral') assert.deepEqual([analysis.queries,analysis.warnings,analysis.blocked],[[query],[],false],`查詢字會被當否定/多診斷改寫：${query}`);
         const results=core.searchCore(INDEX,query,'all',figurePrefixes(config,injury));
         assert.ok(results.length>0,`外傷小人查無結果：${part} / ${injury} / ${side||'unspecified'} / ${query}`);
       }
@@ -87,6 +88,55 @@ test('trauma body-map first result is the right body part and injury type',()=>{
     if(!got||!got.e.c.startsWith(code)) wrong.push(`${part}/${kinds[i]} 要 ${code} 得 ${got?got.e.c:'空'}`);
   });
   assert.deepEqual(wrong,[]);
+});
+// 2026-12-24 其他傷型＋新增部位：右側(或無側別)第 1 名
+test('extra injury types and added body parts return their own codes first',()=>{
+  const {map,figurePrefixes,figureQuery}=loadTraumaMap();
+  const want={
+    puncture:{head:'S01.03',face:'S01.83',eyeball:'S05.61',neck:'S11.93',chest:'S21.131',upper_back:'S21.231',lower_back:'S31.030',shoulder:'S41.031',forearm:'S51.831',hand:'S61.431',thumb:'S61.031',index_finger:'S61.230',fingers:'S61.239',hip:'S71.031',thigh:'S71.131',knee:'S81.031',lower_leg:'S81.831',ankle:'S91.031',foot:'S91.331',great_toe:'S91.131',breast:'S21.031',penis:'S31.23',anus:'S31.833',abd_ruq:'S31.130',abd_peri:'S31.135'},
+    bite:{face:'S01.85',ear:'S01.351',mouth_lip:'S01.551',oral:'S01.552',buttock:'S31.815',forearm:'S51.851',hand:'S61.451',index_finger:'S61.250',fingers:'S61.259',lower_leg:'S81.851',foot:'S91.351',scrotum:'S31.35',abd_llq:'S31.154'},
+    insect:{head:'S00.06',eye:'S00.261',ear:'S00.461',mouth_lip:'S00.561',neck:'S10.96',chest:'S20.361',abdomen:'S30.861',lower_back:'S30.860',forearm:'S50.861',hand:'S60.561',middle_finger:'S60.462',lower_leg:'S80.861',foot:'S90.861',great_toe:'S90.461',vulva:'S30.864'},
+    foreign:{eye:'T15.91',eyeball:'T15.01',ear:'T16.1',nose:'T17.1',oral:'T18.0',neck:'T17.208',mouth_lip:'S00.551',hand:'S60.551',ring_finger:'S60.454',foot:'S90.851',anus:'T18.5',vulva:'T19.2'},
+    dislocation:{face:'S03.01',neck:'S13.101',shoulder:'S43.004',scapula:'S43.314',elbow:'S53.104',wrist:'S63.004',thumb:'S63.104',index_finger:'S63.250',fingers:'S63.259',hip:'S73.004',knee:'S83.104',ankle:'S93.04',foot:'S93.304',great_toe:'S93.111',lower_back:'S33.101'},
+    crush:{head:'S07.9',face:'S07.0',chest:'S28.0',abdomen:'S38.1',upper_arm:'S47.1',elbow:'S57.01',forearm:'S57.81',wrist:'S67.31',hand:'S67.21',thumb:'S67.01',little_finger:'S67.196',fingers:'S67.10',hip:'S77.01',thigh:'S77.11',knee:'S87.01',lower_leg:'S87.81',ankle:'S97.01',foot:'S97.81',great_toe:'S97.111',scrotum:'S38.02'},
+    amputation:{head:'S08.0',ear:'S08.111',nose:'S08.811',upper_arm:'S48.111',forearm:'S58.111',hand:'S68.411',thumb:'S68.511',index_finger:'S68.610',fingers:'S68.619',thigh:'S78.111',lower_leg:'S88.111',foot:'S98.911',great_toe:'S98.111',lesser_toes:'S98.131',breast:'S28.211',penis:'S38.221'},
+    contusion:{breast:'S20.01',penis:'S30.21',scrotum:'S30.22',vulva:'S30.23'}, abrasion:{breast:'S20.111',penis:'S30.812',anus:'S30.817'},
+    laceration:{breast:'S21.011',penis:'S31.21',scrotum:'S31.31',vulva:'S31.41',anus:'S31.831',abd_rlq:'S31.113',abd_epi:'S31.112'}, burn:{penis:'T21.06',vulva:'T21.07'},
+  };
+  const wrong=[];
+  for(const [injury,parts] of Object.entries(want)) for(const [part,code] of Object.entries(parts)){
+    const cfg=map[part]&&map[part][injury];
+    const got=cfg&&(core.searchCore(INDEX,figureQuery(injury,part.startsWith('abd')?'':'right',cfg.q),'all',figurePrefixes(cfg,injury))[0]||[])[1];
+    if(!got||!got.e.c.startsWith(code)) wrong.push(`${part}/${injury} 要 ${code} 得 ${got?got.e.c:'空'}`);
+  }
+  assert.deepEqual(wrong,[]);
+});
+test('a body part without codes for that injury type says so instead of showing other injuries',()=>{
+  const {map,noMatch,figurePrefixes}=loadTraumaMap();
+  for(const [part,injury] of [['abdomen','dislocation'],['breast','fracture'],['heel','sprain'],['buttock','crush']])
+    assert.deepEqual([...figurePrefixes(map[part][injury],injury)],[noMatch],`${part}/${injury}`);
+});
+test('optional fracture and burn filters narrow the list, and none selected keeps it coarse',()=>{
+  const start=template.indexOf('const filterPanel='),end=template.indexOf('function applyPartSelection');
+  const node={classList:{toggle(){}},querySelectorAll:()=>[],innerHTML:''};
+  const calls=[];
+  const context=vm.createContext({...core,IDX:INDEX,document:{getElementById:()=>node},applyQuery:(q,p)=>calls.push([q,p]),traumaInjury:'fracture'});
+  vm.runInContext(template.slice(start,end)+';globalThis.run=(injury,q,p,f)=>{traumaInjury=injury;FILTER=f;runFigure(q,p);return Object.keys(FILTER);};',context);
+  const go=(...a)=>{const kept=context.run(...a),[q,p]=calls.at(-1);return {kept,q,codes:core.searchCore(INDEX,q,'all',p).map(x=>x[1].e)};};
+  const foot=(f)=>go('fracture','fracture right foot',['S92'],f);
+  assert.ok(foot({}).codes.some(e=>!/displaced/i.test(e.en)));
+  assert.ok(foot({disp:'y'}).codes.every(e=>/\bdisplaced/i.test(e.en)));
+  assert.ok(foot({disp:'n'}).codes.every(e=>/nondisplaced/i.test(e.en)));
+  const open=foot({open:'y'});
+  assert.equal(core.encounterChoice(open.codes[0],open.q).value,'B');
+  assert.equal(core.encounterChoice(foot({}).codes[0],'fracture right foot').value,'A');
+  assert.equal(core.encounterChoice({c:'S82.201',en:'Unspecified fracture of shaft of right tibia',s7:'ABCDEFGHJKMNPQRS'},'fracture right tibia initial open').needsChoice,true);
+  const burn=(f)=>go('burn','burn right hand unspecified site unspecified degree',['T23'],f);
+  assert.equal(burn({}).codes[0].c,'T23.001');
+  assert.ok(burn({}).codes.every(e=>/^Burn/.test(e.en)));
+  assert.equal(burn({deg:'second'}).codes[0].c,'T23.201');
+  assert.equal(burn({deg:'third',chem:'y'}).codes[0].c,'T23.701');
+  assert.equal(go('burn','burn right eyelid',['T26.0','T26.5'],{deg:'first'}).kept.length,0);   // 眼睛燒傷碼沒有分度→不留無效篩選
 });
 test('injury cards default to A and copy by clicking the code itself',()=>{
   const {context}=setup();

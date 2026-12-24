@@ -181,9 +181,8 @@ function traumaRule(q){
   }
   for(const [tests,prefixes,words,must] of TRAUMA_RULES){
     if(!tests.every(re=>re.test(q))) continue;
-    if(!/tendon/.test(words)) return make(prefixes,words,must);
-    const cut=/撕裂|裂傷|割|切|lacerat|\bcut\b/i.test(q)?"laceration ":"unspecified injury ";
-    if(!finger&&/FINGER/.test(words)) return anyFinger(prefixes,cut+words.replace("FINGER","unspecified finger"));
+    const cut=!/tendon/.test(words)?"":/撕裂|裂傷|割|切|lacerat|\bcut\b/i.test(q)?"laceration ":"unspecified injury ";
+    if(!finger&&/FINGER/.test(words)) return anyFinger(prefixes,cut+words.replace("FINGER","unspecified finger"),must);
     return make(prefixes,cut+words.replace("FINGER",finger),must);
   }
   if(/指甲|\bnail\b/i.test(q)&&finger&&/撕裂|裂傷|割傷|lacerat/i.test(q))
