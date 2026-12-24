@@ -124,6 +124,14 @@ def check(path: Path) -> None:
     }
     for code, expected in expected_radial.items():
         require(by_code.get(code, {}).get("zh") == expected, f"{code} 仍是過時中譯")
+    from build_data import ZH_FIX
+
+    for code, expected in ZH_FIX.items():
+        require(by_code.get(code, {}).get("zh") == expected, f"{code} 中譯與英文矛盾")
+    for code, entry in by_code.items():
+        en, zh = str(entry["en"]).lower(), str(entry["zh"])
+        if "without foreign body" in en and "異物" in zh:
+            require(re.search(r"(未伴?有|無|未含|沒有|不伴有).{0,3}異物", zh), f"{code} 有無異物寫反")
     for code in ("M80.0AXS", "M97.8XXS"):
         require(
             str(by_code.get(code, {}).get("zh", "")).endswith("後遺症"),
