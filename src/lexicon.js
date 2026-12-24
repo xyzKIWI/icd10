@@ -238,14 +238,21 @@ const INJURY_NAME = {contusion:/contusion/i, abrasion:/abrasion|unspecified supe
   puncture:/puncture|penetrating wound/i, bite:/open bite|other superficial bite/i, insect:/insect bite/i, foreign:/(superficial|with|unspecified|other) foreign body|^foreign body/i,
   dislocation:/dislocation|subluxation|nursemaid/i, crush:/crush/i, amputation:/amputation|avulsion of scalp/i};
 const CHRONIC_RE = /舊傷|疤|後遺|異物感|放射|習慣性|復發|先天|人工|radiation|recurrent|陳舊|慢性|自發|病理|存留|滯留|\bold\b|chronic|spontaneous|pathologic|retained/i;
-const TRAUMATIC_RE = /(?<![非無])(外傷|創傷)|(?<!non-?)\btraumatic\b/i;
+const TRAUMATIC_RE = /(?<![非無])(外傷|創傷)|(?<!non[-\s]?)\btraumatic\b/i;
 const TENDON_CUT_RE = /斷裂|斷掉|撕裂|裂傷|割傷|切割|損傷|受傷|lacerat|ruptur|\btear\b|injur|\bcut\b/i;
 const NERVE_INJ_RE = /損傷|斷裂|受傷|割傷|切斷|injur|lacerat/i;
 const KNEE_LIG_RE = /斷裂|撕裂|扭傷|拉傷|損傷|受傷|tear|ruptur|sprain|injur/i;
+const BURN_RE = /燒燙傷|燙傷|燒傷|灼傷|腐蝕傷|\bburns?\b|\bscald/i;
+const CORROSION_RE = /化學性?|腐蝕|強酸|強鹼|酸|鹼|chemical|corrosi|\bacid\b|alkali/i;
+const NERVE_LESION_RE = /病變|病灶|麻痺|麻痹|壓迫|神經炎/;
+const STING_RE = /叮|螫|蟄|咬|刺|\bstings?\b|\bstung\b/i;
+const TOOTH_RE = /^(?!.*(假牙|植牙|牙冠|牙套|牙橋|乳牙|補牙)).*(牙(?!齦|齒齦|周|槽|關|醫)|\b(tooth|teeth)\b)/i;
 // 口語 → 碼名用字；只在外傷句改寫(官方中文碼名沒有「割傷/舌頭/眉毛」)
 const TRAUMA_LAY = [
+  [/\bnon[-\s]+traumatic\b/gi, "nontraumatic"],
   [/切割傷|割傷|切傷|割到|切到/g, "撕裂傷"],
-  [/舌頭?(?=.*(撕裂|裂傷|咬|挫|擦|燙|灼))/g, "口腔"],
+  [/第?\s*[二三四五2-5]\s*(腳|足)?趾/g, "小腳趾"],
+  [/(舌頭?|牙齦|牙肉)(?=.*(撕裂|裂傷|咬|挫|擦|燙|灼))/g, "口腔"],
   [/眉毛?(?=.*(撕裂|裂傷|挫|擦|血腫))/g, "眼瞼"],
 ];
 // [條件(全部命中), 碼段, 英文碼名用字, 碼名必含(可省)]
@@ -291,10 +298,66 @@ const TRAUMA_RULES = [
   [[/耳/, /異物/], ["T16","S00.45"], "foreign body ear"],
   [[/鼻/, /異物/], ["T17.1","S00.35"], "foreign body nostril nose"],
   [[/眼(?!皮|瞼)/, /異物/], ["T15"], "foreign body external eye unspecified part"],
+  // 2026-12-24 以 CMS 2023 Index／Tabular 逐句核對（魚刺＝Bones in pharynx；牙斷＝Broken tooth；蜂螫＝by venom, accidental）
+  [[TRAUMATIC_RE, /顱內(出血|血腫)/], ["S06.9","S06.36"], "unspecified intracranial injury"],
+  [[/虎頭蜂|大黃蜂|胡蜂|\bhornet/i, STING_RE], ["T63.45"], "toxic effect venom hornets accidental"],
+  [[/黃蜂|長腳蜂|馬蜂|\bwasp/i, STING_RE], ["T63.46"], "toxic effect venom wasps accidental"],
+  [[/蜜蜂|\bbees?\b/i, STING_RE], ["T63.44"], "toxic effect venom bees accidental"],
+  [[/蜂(?!窩)/, STING_RE], ["T63.44","T63.45","T63.46"], "toxic effect venom bees accidental", /accidental/i],
+  [[/^(?!.*趾).*((踩|踏).{0,4}釘|step(ped|ping)? on.{0,6}\bnail)/i], ["S91.3","W45.0"], "puncture wound without foreign body foot", /puncture|^nail/i],
+  [[/^(?!.*(手|指|腳|足|皮膚)).*(魚刺|魚骨|fish ?bone)/i, /食道|esophag/i], ["T18.12"], "food esophagus causing other injury"],
+  [[/^(?!.*(手|指|腳|足|皮膚)).*(魚刺|魚骨|fish ?bone)/i], ["T17.22","T17.32","T18.12"], "food pharynx causing other injury"],
+  [[TOOTH_RE, /斷|崩|碎|缺角|\bbroken\b/i], ["S02.5","K03.81"], "fracture tooth traumatic"],
+  [[TOOTH_RE, /(撞|打|摔|跌).{0,3}(掉|落|鬆)|脫位|脫臼|avuls/i], ["S03.2"], "dislocation tooth"],
+  [[TOOTH_RE, /脫落|掉了/], ["S03.2","K08.0"], "dislocation tooth teeth"],
+  [[/^(?!.*麻(醉|痺|痹|疹|藥|黃|瘋|風)).*((手|腳|指|趾|臉|嘴|唇|舌|臂|腿|肢|身|邊|側|皮膚).{0,3}麻|^(發|刺|酸)?麻(木|感)?$)/], ["R20"], "paresthesia skin"],
+  [[/尺神經/, NERVE_LESION_RE], ["G56.2"], "lesion ulnar nerve"],
+  [[/橈神經/, NERVE_LESION_RE], ["G56.3"], "lesion radial nerve"],
+  [[/腓神經/, NERVE_LESION_RE], ["G57.3"], "lesion lateral popliteal nerve"],
+  [[/眼(睛|白)?(很|好|會|發|變|充)?紅(?!腫|症|斑)|\bred eyes?\b/i], ["H11.43"], "conjunctival hyperemia"],
+  [[/紅眼症/], ["H10.9","H10.3","H10.0"], "unspecified conjunctivitis"],
+  [[/高血壓/, /腦(內|部|實質)?出血/], ["I61"], "nontraumatic intracerebral hemorrhage unspecified"],
+  [[/吸入|呼吸道|氣道/, BURN_RE, CORROSION_RE], ["T27"], "corrosion respiratory tract part unspecified", /^corrosion/i],
+  [[/吸入|呼吸道|氣道/, BURN_RE], ["T27"], "burn respiratory tract part unspecified", /^burn/i],
+  [[/食道/, BURN_RE, CORROSION_RE], ["T28.6"], "corrosion esophagus"],
+  [[/食道/, BURN_RE], ["T28.1"], "burn esophagus"],
+  [[/咽|喉嚨/, BURN_RE, CORROSION_RE], ["T28.5"], "corrosion mouth pharynx"],
+  [[/咽|喉嚨/, BURN_RE], ["T28.0"], "burn mouth pharynx"],
+  [[/^(?!.*[一二三123]\s*度).*曬傷/], ["L55"], "sunburn unspecified"],
+  [[/肛(門|周)/, /膿瘍/], ["K61"], "anal abscess"],
+  [[/^(?!.*(腱|滑囊|關節|骨|肌|深部)).*膿瘍/, /腿|膝|踝|下肢/], ["L02.41"], "cutaneous abscess lower limb", /lower limb|limb, unspecified/i],
+  [[/^(?!.*(腱|滑囊|關節|骨|肌|深部|腋)).*膿瘍/, /臂|肘|腕|上肢/], ["L02.41"], "cutaneous abscess upper limb", /upper limb|limb, unspecified/i],
 ];
+// 蜂窩性組織炎：官方依部位分碼，手/前臂都算上肢、腳/小腿都算下肢（CMS Index: Cellulitis, hand — see upper limb）
+const CELLULITIS_RE = /蜂窩性?組織炎|\bcellulitis\b/i;
+const CELLULITIS_OTHER_RE = /淚|口腔|口底|嘴|咽|喉|扁桃|骨盆|pelvi|肛|直腸|陰莖|陰囊|外陰|乳房|breast/i;
+const CELLULITIS_SITE = [
+  [/眼窩|眼眶(?!周)|(?<!peri)orbital|\borbit\b/i, "H05.01", "orbit"],
+  [/耳|\bear\b/i, "H60.1", "external ear"],
+  [/趾|\btoes?\b/i, "L03.03", "toe"],
+  [/指|\bfingers?\b|\bthumb\b/i, "L03.01", "finger"],
+  [/腋|axilla/i, "L03.11", "axilla"],
+  [/手(?!術)|臂|肘|腕|肩|上肢|\bhand|\barm\b|forearm|wrist|elbow|shoulder|upper (limb|extremity)/i, "L03.11", "upper limb"],
+  [/腳|足|腿|踝|膝|髖|下肢|\bfoot\b|\bfeet\b|\blegs?\b|ankle|knee|thigh|\bcalf\b|lower (limb|extremity)/i, "L03.11", "lower limb"],
+  [/眼|periorbital|preseptal|eyelid/i, "L03.213", "periorbital"],
+  [/臉|面部|顏面|頰|下巴|\bface\b|facial|cheek/i, "L03.211", "face"],
+  [/頭|\bscalp\b|\bhead\b/i, "L03.811", "head"],
+  [/頸|脖|\bneck\b/i, "L03.221", "neck"],
+  [/腹股溝|鼠蹊|\bgroin\b/i, "L03.314", "groin"],
+  [/臍|umbilic/i, "L03.316", "umbilicus"],
+  [/腹|肚|abdom/i, "L03.311", "abdominal wall"],
+  [/會陰|perine/i, "L03.315", "perineum"],
+  [/臀|屁股|buttock/i, "L03.317", "buttock"],
+  [/胸|\bchest\b/i, "L03.313", "chest wall"],
+  [/背|\bback\b/i, "L03.312", "back"],
+];
+// 腳趾沒講哪一趾：官方 Index 挫傷/擦傷/蟲咬/異物歸「較小腳趾」，撕裂/穿刺/骨折另有「未明示腳趾」碼
+const TOE_UNNAMED_RE = /^(?!.*(大|拇|姆|母|小|第).{0,2}趾).*趾/;
+const LOC_RE = /意識|昏迷|consciousness|\bloc\b/i;
+const NO_LOC_RE = /(無|沒有?|未|\bno\b|without|denie[sd])\s*.{0,4}(意識|昏迷|\bloc\b|loss (of )?consc)/i;
+// 這些診斷的「無意識喪失」是編碼條件(第 6 碼 0)，不可當成一般否定句略過；單純頭部外傷不算
+const TBI_RE = /腦震盪|腦挫傷|顱內|腦(內|部|實質)?出血|膜(下|上|外)腔?(出血|血腫)|concussion|(subdural|epidural|subarachnoid|intracerebral|intracranial) h|\b(sdh|edh|sah|ich|tbi)\b/i;
 // 燒燙傷：一般燒燙傷只給 burn 碼；講明化學性/腐蝕才給 corrosion 碼（ICD 是兩套碼）。
-const BURN_RE = /燒燙傷|燙傷|燒傷|灼傷|腐蝕傷|\bburns?\b|\bscald/i;
-const CORROSION_RE = /化學性?|腐蝕|強酸|強鹼|酸|鹼|chemical|corrosi|\bacid\b|alkali/i;
 const BURN_NOT_SKIN_RE = /曬傷|sunburn|食道|咽|喉|呼吸道|吸入|胃|airway|inhal|esophag|pharyn|throat|heartburn/i;
 const BURN_DEGREE = [
   [/三度|3\s*度|第三級|third|3rd/i, "third degree"],
@@ -380,7 +443,7 @@ const PHRASE_CODE = {
   "股骨頸骨折":["S72.009"],"左股骨頸骨折":["S72.002"],"左側股骨頸骨折":["S72.002"],
   "右股骨頸骨折":["S72.001"],"右側股骨頸骨折":["S72.001"],
   "nasal bleeding":["R04.0"],"nose bleeding":["R04.0"],"nosebleed":["R04.0"],"nose bleed":["R04.0"],
-  "gum bleeding":["K06.8"],"gingival bleeding":["K06.8"],"bleeding gum":["K06.8"],"bleeding gums":["K06.8"],
+  "gum bleeding":["K06.8"],"牙齦出血":["K06.8"],"牙齦流血":["K06.8"],"麻疹":["B05.9"],"gingival bleeding":["K06.8"],"bleeding gum":["K06.8"],"bleeding gums":["K06.8"],
   // ask-all P0 臨床安全(2026-06-23)：純關鍵字排序救不了，強制置頂正確碼
   "coma":["R40.20"],                               // 修：原本被 DKA(含 coma 字)蓋過
   "stroke":["I63.9"],                              // 修：原本命中中風症候群/家族史，非腦梗塞
@@ -508,6 +571,6 @@ const FRACTURE_CHIPS = {
 if (typeof module !== "undefined" && module.exports) {
   module.exports = { SEV_ORDER, SYN, STOP, ABBR, QUERY_REWRITES, AMBIGUOUS_ABBR, SAFETY_QUALIFIERS,
     TRAUMA_TYPE, TRAUMA_PART, TRAUMA_MAP, NAMED_BONE,
-    INJURY_NAME, CHRONIC_RE, TRAUMA_LAY, TRAUMA_RULES, BURN_RE, CORROSION_RE, BURN_NOT_SKIN_RE, BURN_DEGREE, BURN_SITE, WOUND_KIND, WOUND_SITE, ABD_QUADRANT, FINGER_NAME, SPECIFIER, EXTRA_SKIP, PHRASE_CODE, FRACTURE_CHIPS };
+    INJURY_NAME, CELLULITIS_RE, CELLULITIS_OTHER_RE, CELLULITIS_SITE, TOE_UNNAMED_RE, LOC_RE, NO_LOC_RE, TBI_RE, CHRONIC_RE, TRAUMA_LAY, TRAUMA_RULES, BURN_RE, CORROSION_RE, BURN_NOT_SKIN_RE, BURN_DEGREE, BURN_SITE, WOUND_KIND, WOUND_SITE, ABD_QUADRANT, FINGER_NAME, SPECIFIER, EXTRA_SKIP, PHRASE_CODE, FRACTURE_CHIPS };
   Object.assign(globalThis, module.exports);
 }

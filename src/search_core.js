@@ -156,8 +156,16 @@ function sideWord(q){
 }
 // 外傷慣用語 → {q:英文碼名用字, prefixes, must}。查無規則回 null，照舊走一般搜尋。
 function traumaRule(q){
+  const side=sideWord(q);
+  if(CELLULITIS_RE.test(q)&&!CELLULITIS_OTHER_RE.test(q)){
+    const site=CELLULITIS_SITE.find(([re])=>re.test(q));
+    if(!site) return null;
+    const limb=/ limb$/.test(site[2]);   // 四肢沒講左右→「肢體未明示部位」先，不替使用者猜側別
+    return {prefixes:[site[1]],must:limb?new RegExp("^cellulitis.*("+site[2]+"|part of limb)","i"):site[2]==="axilla"?/^cellulitis.*axilla/i:/cellulitis/i,
+      q:[site[2]==="periorbital"?"periorbital cellulitis":"cellulitis "+(limb&&!side?"unspecified part limb":site[2]),side].filter(Boolean).join(" ")};
+  }
   if(CHRONIC_RE.test(q)) return null;
-  const side=sideWord(q), finger=(FINGER_NAME.find(([re])=>re.test(q))||[])[1]||"";
+  const finger=(FINGER_NAME.find(([re])=>re.test(q))||[])[1]||"";
   const make=(prefixes,words,must)=>({prefixes,must,q:[words,side].filter(Boolean).join(" ")});
   // 沒講哪一指：未明示手指排第一（該碼不分左右），其餘只留同側各指供選
   const anyFinger=(prefixes,words,must)=>({prefixes,q:words,
@@ -187,6 +195,14 @@ function traumaRule(q){
   }
   if(/指甲|\bnail\b/i.test(q)&&finger&&/撕裂|裂傷|割傷|lacerat/i.test(q))
     return make(["S61.1","S61.3"],"laceration without foreign body damage nail "+finger,/laceration/i);
+  if(TOE_UNNAMED_RE.test(q)){
+    const type=(TRAUMA_TYPE.find(([re])=>re.test(q))||[])[1];
+    if(type==="fracture"&&!/端|段|節|移位/.test(q)) return make(["S92.9","S92.4","S92.5"],"unspecified fracture toe",/toe/i);
+    if(type==="contusion"||type==="abrasion") return make(TRAUMA_MAP.toe[type],type+" lesser toe without damage nail",INJURY_NAME[type]);
+    const kind=WOUND_KIND.find(([re])=>re.test(q)), open=kind&&kind[2][0]==="open"||type==="laceration";
+    if(open) return {prefixes:["S91.1","S91.2"],q:(kind?kind[3]:"laceration without foreign body")+" unspecified toe without damage nail",
+      must:[kind?kind[1]:INJURY_NAME.laceration,side==="left"||side==="right"?new RegExp("unspecified toe|"+side):null].filter(Boolean)};
+  }
   if(!hasCJK(q)&&!/\bstab/i.test(q)) return null;   // 英文句原本就對得到官方碼名，且 dog bite 等要保留外因碼
   const part=finger?"finger":traumaPart(q);
   const kind=WOUND_KIND.find(([re])=>re.test(q));
@@ -391,13 +407,14 @@ function analyzeQuery(q){
     const negAnywhere=/\b(?:denies?|denied|negative\s+for|(?:no|without)\s+evidence\s+of|absence\s+of|ruled?\s+out)\b/i;
     const negZhAnywhere=/(?:否認|否定|未見|未發現|已排除|排除)/;
     // 只在逗號後明確另起否定/不確定 assertion 時保留前段；一般 ICD 描述中的逗號不拆。
+    const locKept=m=>LOC_RE.test(m[2])&&TBI_RE.test(m[1]);   // 腦震盪等的「無意識喪失」是編碼條件，不略過
     const scoped=clause.match(/^(.*?)[,，]\s*(.+)$/);
     if(scoped&&scoped[1].trim()){
       const tail=scoped[2].trim(), tailLow=tail.toLowerCase();
       if(uncertainEn.test(tailLow)||uncertainZh.test(tail)){
         clause=scoped[1].trim(); low=clause.toLowerCase();
         warnings.push("已略過逗號後的不確定診斷：「"+tail+"」；請確認為確診後再查碼。");
-      }else if(negEn.test(tailLow)||negZh.test(tail)){
+      }else if((negEn.test(tailLow)||negZh.test(tail))&&!locKept(scoped)){
         clause=scoped[1].trim(); low=clause.toLowerCase();
         warnings.push("已略過逗號後的否定診斷：「"+tail+"」。");
       }
@@ -421,11 +438,13 @@ function analyzeQuery(q){
     // 句中否定：保留否定詞前的確診/症狀，捨棄後段；ICD 常見的 without qualifier 則完整保留。
     let cut=clause.match(/^(.*?)(?:\s+|[,，]\s*)(?:no\b|denies?\b|negative\s+for\b|(?:no|without)\s+evidence\s+of\b)(.+)$/i);
     if(cut && cut[1].trim()){
-      clause=cut[1].trim();
-      warnings.push("已略過句中的否定內容：「"+cut[2].trim()+"」。");
+      if(!locKept(cut)){
+        clause=cut[1].trim();
+        warnings.push("已略過句中的否定內容：「"+cut[2].trim()+"」。");
+      }
     }else{
       cut=clause.match(/^(.*?)(?:[,，]\s*|\s+)(?:無|否認|未見|未發現|排除)(.+)$/);
-      if(cut && cut[1].trim()){
+      if(cut && cut[1].trim() && !locKept(cut)){
         clause=cut[1].trim();
         warnings.push("已略過句中的否定內容：「"+cut[2].trim()+"」。");
       }
@@ -610,6 +629,7 @@ function searchCore(IDX,q,scope,prefixes){
   // 外傷語意層：打字命中「傷型+部位」→ 套碼段白名單(同小人圖硬過濾)。小人圖點擊(explicitPf)優先。
   const rule = explicitPf ? null : traumaRule(q);
   if(rule){
+    if(LOC_RE.test(q)&&rule.prefixes.every(p=>p.startsWith("S06"))) rule.q+=NO_LOC_RE.test(q)?" without loss consciousness":" with loss consciousness unspecified duration";
     const hit=searchCore(IDX,rule.q,scope,narrowPrefixes(IDX,rule.prefixes,rule.must));
     if(hit.length) return hit;
   }
@@ -652,6 +672,14 @@ function searchCore(IDX,q,scope,prefixes){
       || (b[1].unspec?1:0)-(a[1].unspec?1:0) || (a[2]||0)-(b[2]||0)
       || injuryOther(a[1])-injuryOther(b[1])   // 外傷碼沒講型別時「未明示」先於「其他特定」
       || a[1].e.c.length-b[1].e.c.length || a[1].e.c.localeCompare(b[1].e.c));
+    // 顱內損傷沒講意識狀態：官方 NOS 歸「意識喪失狀態不詳」(Tabular S06.5XA 等)，同一組裡排到「伴有意識喪失」前面
+    if(hasText){
+      const loc=!LOC_RE.test(q)?"A":NO_LOC_RE.test(q)?"0":"9";
+      for(const nos of res.filter(r=>/^S06\./.test(r[1].e.c)&&r[1].e.c.endsWith(loc)&&r[1].hay.includes("consciousness"))){
+        const from=res.indexOf(nos), to=res.findIndex(r=>r[1].e.c.slice(0,-1)===nos[1].e.c.slice(0,-1));
+        if(to<from) res.splice(to,0,...res.splice(from,1));
+      }
+    }
     return res;
   }
   const pf = explicitPf || traumaPf;
