@@ -6,8 +6,10 @@ from __future__ import annotations
 import base64
 import json
 import re
+from datetime import datetime
 from pathlib import Path
 from typing import Mapping
+from zoneinfo import ZoneInfo
 
 from restore_build import restore_from_index
 
@@ -57,6 +59,21 @@ def replace_markers(template: str, replacements: Mapping[str, str]) -> str:
     return pattern.sub(lambda match: replacements[match.group(0)], template)
 
 
+def render_with_date(template: str, replacements: Mapping[str, str]) -> str:
+    """頁尾的網頁更新日：內容跟現行 index.html 相同就沿用原日期，有變才用今天（台北）。"""
+
+    def render(day: str) -> str:
+        return replace_markers(template, {**replacements, "/*PAGE_UPDATED*/": day})
+
+    index = ROOT / "index.html"
+    if index.is_file():
+        current = index.read_text(encoding="utf-8")
+        found = re.search(r'const PAGE_UPDATED="(\d{4}-\d{2}-\d{2})"', current)
+        if found and render(found.group(1)) == current:
+            return current
+    return render(datetime.now(ZoneInfo("Asia/Taipei")).date().isoformat())
+
+
 def main() -> None:
     ensure_inputs()
     data = javascript_safe_json(DATA.read_text(encoding="utf-8"))
@@ -72,7 +89,7 @@ def main() -> None:
         "/*FRONT_IMG*/": image_data_url(FRONT),
         "/*BACK_IMG*/": image_data_url(BACK),
     }
-    output = replace_markers(template, replacements)
+    output = render_with_date(template, replacements)
 
     destination = ROOT / "dist" / "icd_ed.html"
     destination.parent.mkdir(parents=True, exist_ok=True)

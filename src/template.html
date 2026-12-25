@@ -606,7 +606,8 @@ document.getElementById("fbClearAll").onclick=()=>{
 };
 
 document.getElementById("meta").textContent=DB.version.split("(")[0];
-document.getElementById("ver").textContent=DB.version+(DB.metadata?.sourceUpdated?"｜資料更新 "+DB.metadata.sourceUpdated:"")+"｜共 "+DB.entries.length+" 診斷條目（全章節）｜離線單檔";
+const PAGE_UPDATED="/*PAGE_UPDATED*/";   // build_html.py 自動填：網頁內容有變才換成當天
+document.getElementById("ver").textContent="網頁更新 "+PAGE_UPDATED+"｜"+DB.version+"｜共 "+DB.entries.length+" 診斷條目（全章節）｜離線單檔";
 buildIndex();
 document.getElementById("out").innerHTML='<div class="empty">輸入診斷關鍵字開始查詢</div>'+recentHtml();
 const qel=document.getElementById("q");

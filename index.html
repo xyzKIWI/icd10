@@ -699,9 +699,11 @@ const TRAUMA_LAY = [
   [/臉頰(?=.*(擦|挫|瘀))/g, "臉部"],
 ];
 // [條件(全部命中), 碼段, 英文碼名用字, 碼名必含(可省)]
-const ROTATOR_RE = /旋轉(肌|環帶|袖)|rotator cuff/i, ROTATOR_TEAR_RE = /斷裂|斷掉|撕裂|破裂|\btear\b|\btorn\b|ruptur/i;
+const ROTATOR_RE = /旋轉(肌|環帶|袖)|rotator cuff|棘[上下]肌|肩胛下肌|supraspinatus|infraspinatus/i, ROTATOR_TEAR_RE = /斷裂|斷掉|撕裂|破裂|\btear\b|\btorn\b|ruptur/i;
 // 受傷原因也算外傷；「無外傷」「非外傷性」不算
 const ROTATOR_TRAUMA_RE = new RegExp(TRAUMATIC_RE.source+"|車禍|跌倒|摔|撞|墜落|跌落","i");
+const BICEPS_TENDON_RE = /^(?!.*(自發|非外傷|spontaneous|股二頭|femoris)).*(二頭肌.*(腱|斷)|biceps)/i;
+const SHOULDER_TENDON_RE = /^(?!.*(自發|非外傷|spontaneous)).*(肩(?!胛).*肌腱|肌腱.*肩(?!胛)|shoulder.*tendon|tendon.*shoulder)/i;
 const RING_STUCK_RE = /戒指.*(卡|拔不|太緊|取不|脫不|勒)|(卡|勒).*戒指|\bring (is )?stuck\b|\bstuck ring\b/i;
 const TRAUMA_RULES = [
   // 官方索引 Constriction, external, finger S60.44-、thumb S60.34-
@@ -714,6 +716,14 @@ const TRAUMA_RULES = [
   [[ROTATOR_RE, ROTATOR_TEAR_RE, /不完全|部分|incomplete|partial/i], ["M75.11"], "incomplete rotator cuff tear rupture shoulder"],
   [[ROTATOR_RE, ROTATOR_TEAR_RE, /完全|complete|full[- ]thickness/i], ["M75.12"], "complete rotator cuff tear rupture shoulder"],
   [[ROTATOR_RE, ROTATOR_TEAR_RE], ["M75.10","M75.12","M75.11"], "unspecified rotator cuff tear rupture shoulder"],
+  // 官方索引 Rupture, tendon (traumatic) → Strain；寫明自發性才走 M66
+  [[BICEPS_TENDON_RE, /割傷|切割|裂傷|lacerat/i, /長頭|long head/i], ["S46.12"], "laceration muscle tendon long head biceps"],
+  [[BICEPS_TENDON_RE, /割傷|切割|裂傷|lacerat/i], ["S46.22"], "laceration muscle tendon other parts biceps"],
+  [[BICEPS_TENDON_RE, TENDON_CUT_RE, /長頭|long head/i], ["S46.11","S46.10"], "strain muscle tendon long head biceps"],
+  [[BICEPS_TENDON_RE, TENDON_CUT_RE], ["S46.21","S46.20"], "strain muscle tendon other parts biceps"],
+  [[SHOULDER_TENDON_RE, /割傷|切割|裂傷|lacerat/i], ["S46.92"], "laceration unspecified muscle tendon shoulder upper arm level"],
+  [[SHOULDER_TENDON_RE, ROTATOR_TEAR_RE], ["S46.91"], "strain unspecified muscle tendon shoulder upper arm level"],
+  [[SHOULDER_TENDON_RE, TENDON_CUT_RE], ["S46.90"], "unspecified injury unspecified muscle tendon shoulder upper arm level"],
   // 官方索引 Bite, snake → Venom；講明無毒才走 W59.1
   [[/^(?!.*(無毒|沒毒|沒有毒)).*眼鏡蛇/, STING_RE], ["T63.04"], "toxic effect cobra venom accidental"],
   [[/^(?!.*(無毒|沒毒|沒有毒)).*(雨傘節|百步蛇|龜殼花|赤尾[鮐青]|青竹絲|鎖鏈蛇|鎖鍊蛇)/, STING_RE], ["T63.08"], "toxic effect venom other African Asian snake accidental"],
@@ -2802,7 +2812,8 @@ document.getElementById("fbClearAll").onclick=()=>{
 };
 
 document.getElementById("meta").textContent=DB.version.split("(")[0];
-document.getElementById("ver").textContent=DB.version+(DB.metadata?.sourceUpdated?"｜資料更新 "+DB.metadata.sourceUpdated:"")+"｜共 "+DB.entries.length+" 診斷條目（全章節）｜離線單檔";
+const PAGE_UPDATED="2026-12-25";   // build_html.py 自動填：網頁內容有變才換成當天
+document.getElementById("ver").textContent="網頁更新 "+PAGE_UPDATED+"｜"+DB.version+"｜共 "+DB.entries.length+" 診斷條目（全章節）｜離線單檔";
 buildIndex();
 document.getElementById("out").innerHTML='<div class="empty">輸入診斷關鍵字開始查詢</div>'+recentHtml();
 const qel=document.getElementById("q");
