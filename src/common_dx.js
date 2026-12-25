@@ -590,7 +590,7 @@ S62.602/S62.603/S62.608|middle finger fracture|中指骨折|
 M53.3|coccyx pain|尾椎痛|尾骨痛;coccydynia
 T14.8|fracture|骨折|開放性骨折;閉鎖性骨折;移位性骨折;粉碎性骨折;骨裂;骨頭裂開;骨頭斷掉;open fracture;closed fracture
 T14.8|dislocation|脫臼|關節脫臼
-T14.8|sprain|扭傷|扭到;韌帶斷裂;韌帶拉傷;韌帶撕裂;ligament tear;ligament injury
+T14.8|sprain|扭傷|扭到;韌帶斷裂;韌帶拉傷;韌帶撕裂;韌帶損傷;韌帶扭傷;ligament tear;ligament injury;ligament rupture;ligament sprain
 T14.8|strain|拉傷|肌肉拉傷;肌腱斷裂;muscle strain;tendon rupture
 T14.8|open wound|開放性傷口|傷口;深部傷口;wound;傷口流血
 T14.8|stab wound|刺傷|穿刺傷;刀刺傷;被刀刺到;penetrating injury;puncture wound;被釘子刺到

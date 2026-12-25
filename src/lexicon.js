@@ -320,6 +320,54 @@ const TENDON_SITE_RULES = TENDON_SITE.flatMap(([re,base,words])=>[
   [[TENDON_ACUTE_RE, re, /斷裂|斷掉|撕裂|破裂|拉傷|\btear\b|\btorn\b|ruptur|strain|\bpull/i], [base+"1"], "strain muscle tendon "+words],
   [[TENDON_ACUTE_RE, re, /損傷|受傷|injur/i], [base+"0"], "unspecified injury muscle tendon "+words],
 ]);
+// 韌帶外傷：官方索引 Rupture/Tear/Laceration, ligament (traumatic) → Sprain, by site；
+// 只有手腕、手指、手肘側韌帶另有「外傷性斷裂」碼。每列：部位、扭傷碼、扭傷字、斷裂碼、斷裂字、陳舊(Disorder, ligament)碼
+const LIGAMENT_SITE = [
+  [/(?<!後)前十字|\bacl\b|anterior cruciate/i, "S83.51", "anterior cruciate ligament knee", "", "", "M23.61"],
+  [/後十字|\bpcl\b|posterior cruciate/i, "S83.52", "posterior cruciate ligament knee", "", "", "M23.62"],
+  [/^(?!.*(髕|patell))(?=.*(膝|knee)).*(內側|\bmedial)/i, "S83.41", "medial collateral ligament knee", "", "", "M23.63"],
+  [/^(?!.*(髕|patell))(?=.*(膝|knee)).*(外側|\blateral)/i, "S83.42", "lateral collateral ligament knee", "", "", "M23.64"],
+  [/^(?=.*(膝|knee)).*(側韌帶|側副|collateral)/i, "S83.40", "unspecified collateral ligament knee", "", "", "M23.60"],
+  [/十字韌帶|cruciate/i, "S83.50", "unspecified cruciate ligament knee", "", "", "M23.60"],
+  [/膝|knee/i, "S83.9", "unspecified site knee", "", "", "M23.60"],
+  [/距腓|talofibular|\batfl\b/i, "S93.49", "other ligament ankle", "", "", "M24.27"],
+  [/跟腓|calcaneofibular|\bcfl\b/i, "S93.41", "calcaneofibular ligament ankle", "", "", "M24.27"],
+  [/三角韌帶|deltoid ligament/i, "S93.42", "deltoid ligament ankle", "", "", "M24.27"],
+  [/^(?!.*(上脛腓|近端|superior|proximal)).*(脛腓|tibiofibular|syndesmo)/i, "S93.43", "tibiofibular ligament ankle", "", "", "M24.27"],
+  [/踝|ankle/i, "S93.40", "unspecified ligament ankle", "", "", "M24.27"],
+  [/趾|\btoes?\b/i, "S93.50", "unspecified toe", "", "", "M24.27"],
+  [/lisfranc|蹠跗|跗蹠|tarsometatarsal/i, "S93.62", "tarsometatarsal ligament foot", "", "", "M24.27"],
+  [/足|腳|\bfoot\b/i, "S93.60", "unspecified foot", "", "", "M24.27"],
+  [/^(?=.*(肘|elbow)).*(外側|橈側|\blateral|\bradial)/i, "S53.43", "radial collateral ligament elbow", "S53.2", "radial collateral ligament", "M24.22"],
+  [/^(?=.*(肘|elbow)).*(內側|尺側|\bmedial|\bulnar|\bucl\b)/i, "S53.44", "ulnar collateral ligament elbow", "S53.3", "ulnar collateral ligament", "M24.22"],
+  [/肘|elbow/i, "S53.40", "unspecified elbow", "", "", "M24.22"],
+  [/腕|wrist/i, "S63.50", "unspecified wrist", "S63.30", "unspecified ligament wrist", "M24.23"],
+  [/拇指|thumb/i, "S63.60", "unspecified thumb", "", "", "M24.24"],
+  [/指|finger/i, "S63.61", "FINGER", "S63.40", "unspecified ligament FINGER", "M24.24"],
+  [/手(?!臂)|\bhand\b/i, "S63.9", "unspecified part wrist hand", "", "", "M24.24"],
+  [/肩鎖|acromioclavicular/i, "S43.5", "acromioclavicular joint", "", "", "M24.21"],
+  [/喙鎖|coracoclavicular/i, "S43.8", "other specified parts shoulder girdle", "", "", "M24.21"],
+  [/胸鎖|sternoclavicular/i, "S43.6", "sternoclavicular joint", "", "", "M24.21"],
+  [/肩|shoulder/i, "S43.40", "unspecified shoulder joint", "", "", "M24.21"],
+  [/髂股|iliofemoral/i, "S73.11", "iliofemoral ligament hip", "", "", "M24.25"],
+  [/髖|\bhip\b/i, "S73.10", "unspecified hip", "", "", "M24.25"],
+  [/頸|cervical/i, "S13.4", "ligaments cervical spine", "", "", "M24.28"],
+  [/胸椎|thoracic spine/i, "S23.3", "ligaments thoracic spine", "", "", "M24.28"],
+  [/薦髂|sacroiliac/i, "S33.6", "sacroiliac joint", "", "", "M24.28"],
+  [/腰|下背|lumbar/i, "S33.5", "ligaments lumbar spine", "", "", "M24.28"],
+  [/骨盆|pelvi[cs]/i, "S33.8", "other parts lumbar spine pelvis", "", "", ""],
+  [/下巴|下[頷顎]|顳顎|\bjaw\b|temporomandibular/i, "S03.4", "jaw", "", "", ""],
+];
+const LIGAMENT_RE = /^(?=.*(韌帶|ligament|syndesmo|\b(atfl|cfl)\b))(?!.*(自發|非外傷|spontaneous|骨折|fracture|脫臼|disloc|動脈|靜脈|血管|神經|arter|vein|venous|vessel|nerve|產|子宮|闊韌帶|圓韌帶|\b(broad|round) ligament|uter|obstet|deliver|partum))/i;
+const LIGAMENT_OLD_RE = /陳舊|舊|慢性|\bold\b|chronic/i;
+const LIGAMENT_CUT_RE = /斷|破裂|完全撕裂|ruptur|complete tear/i;
+const LIGAMENT_INJ_RE = /斷|裂|割|切(傷|斷|到)|拉傷|扭|損傷|受傷|\btear\b|\btorn\b|ruptur|sprain|strain|injur|lacerat|\bcut\b/i;
+const LIGAMENT_OLD_RULES = LIGAMENT_SITE.filter(row=>row[5]).map(([re,,words,,,old])=>
+  [[LIGAMENT_RE, re, LIGAMENT_INJ_RE, LIGAMENT_OLD_RE], [old], (old.startsWith("M23")?"other spontaneous disruption ":"disorder ")+words]);
+const LIGAMENT_SITE_RULES = LIGAMENT_SITE.flatMap(([re,sprain,sprainWords,rupture,ruptureWords])=>[
+  rupture&&[[LIGAMENT_RE, re, LIGAMENT_CUT_RE], [rupture,sprain], "traumatic rupture "+ruptureWords],
+  [[LIGAMENT_RE, re, LIGAMENT_INJ_RE], [sprain,rupture].filter(Boolean), "sprain "+sprainWords],
+].filter(Boolean));
 const RING_STUCK_RE = /戒指.*(卡|拔不|太緊|取不|脫不|勒)|(卡|勒).*戒指|\bring (is )?stuck\b|\bstuck ring\b/i;
 const TRAUMA_RULES = [
   // 官方索引 Constriction, external, finger S60.44-、thumb S60.34-
@@ -380,6 +428,8 @@ const TRAUMA_RULES = [
   [[/^(?!.*(自發|伸|屈|踝|足|腳|肩|膝)).*肌腱/, TENDON_CUT_RE, /手|指/], ["S66.9"], "unspecified injury unspecified muscle tendon wrist hand level"],
   [[/(?<!後)前十字韌帶|\bacl\b/i, KNEE_LIG_RE], ["S83.51"], "sprain anterior cruciate ligament knee"],
   [[/後十字韌帶|\bpcl\b/i, KNEE_LIG_RE], ["S83.52"], "sprain posterior cruciate ligament knee"],
+  ...LIGAMENT_SITE_RULES,
+  [[/^(?!.*(髕|patell)).*(膝|knee)/i, /脫臼|disloc/i, /韌帶|ligament/i], ["S83.1"], "unspecified dislocation knee"],
   [[/橈神經|radial nerve/i, NERVE_INJ_RE], ["S44.2","S54.2","S64.2"], "injury radial nerve"],
   [[/大腿/, /拉傷/], ["S76"], "strain unspecified muscle thigh", /strain/i],
   [[/小腿/, /拉傷/], ["S86"], "strain unspecified muscle lower leg", /strain/i],
@@ -729,6 +779,6 @@ const FRACTURE_CHIPS = {
 if (typeof module !== "undefined" && module.exports) {
   module.exports = { SEV_ORDER, SYN, STOP, ABBR, QUERY_REWRITES, AMBIGUOUS_ABBR, SAFETY_QUALIFIERS,
     TRAUMA_TYPE, TRAUMA_PART, TRAUMA_MAP, NAMED_BONE,
-    PHRASE_RE, INJURY_NAME, CELLULITIS_RE, CELLULITIS_OTHER_RE, CELLULITIS_SITE, TOE_UNNAMED_RE, LOC_RE, LOC_NEG_RE, LOC_UNKNOWN_RE, LOC_NUM, LOC_STATED_RE, LOC_FEW_MIN_RE, LOC_TIME_RE, LOC_DURATION_RE, TBI_RE, BLEED_RE, TRAUMATIC_RE, CHRONIC_RE, TRAUMA_LAY, TRAUMA_RULES, BURN_RE, CORROSION_RE, BURN_NOT_SKIN_RE, BURN_DEGREE, BURN_SITE, WOUND_KIND, WOUND_SITE, ABD_QUADRANT, FINGER_NAME, SPECIFIER, EXTRA_SKIP, PHRASE_CODE, FRACTURE_CHIPS };
+    LIGAMENT_OLD_RULES, PHRASE_RE, INJURY_NAME, CELLULITIS_RE, CELLULITIS_OTHER_RE, CELLULITIS_SITE, TOE_UNNAMED_RE, LOC_RE, LOC_NEG_RE, LOC_UNKNOWN_RE, LOC_NUM, LOC_STATED_RE, LOC_FEW_MIN_RE, LOC_TIME_RE, LOC_DURATION_RE, TBI_RE, BLEED_RE, TRAUMATIC_RE, CHRONIC_RE, TRAUMA_LAY, TRAUMA_RULES, BURN_RE, CORROSION_RE, BURN_NOT_SKIN_RE, BURN_DEGREE, BURN_SITE, WOUND_KIND, WOUND_SITE, ABD_QUADRANT, FINGER_NAME, SPECIFIER, EXTRA_SKIP, PHRASE_CODE, FRACTURE_CHIPS };
   Object.assign(globalThis, module.exports);
 }
