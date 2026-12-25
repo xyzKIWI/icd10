@@ -257,6 +257,8 @@ const TRAUMA_LAY = [
   // 口語部位 → 官方用字
   [/脖子/g, "頸部"],
   [/屁股/g, "臀部"],
+  [/拉肚子|落屎/g, "腹瀉"],
+  [/牙齒(很|好)?痛/g, "牙痛"],
   [/肚子(很|好|超|有點|一直|在)?痛/g, "腹痛"],
   [/(頸後|後頸)部?/g, "後頸"],
   [/肚子(?=.*(挫|擦|裂傷|刺傷|穿刺|咬|叮|燙|灼|燒|瘀))/g, "腹部"],
@@ -270,6 +272,11 @@ const TRAUMA_LAY = [
 ];
 // [條件(全部命中), 碼段, 英文碼名用字, 碼名必含(可省)]
 const TRAUMA_RULES = [
+  // 官方索引 Bite, snake → Venom；講明無毒才走 W59.1
+  [[/^(?!.*(無毒|沒毒|沒有毒)).*眼鏡蛇/, STING_RE], ["T63.04"], "toxic effect cobra venom accidental"],
+  [[/^(?!.*(無毒|沒毒|沒有毒)).*(雨傘節|百步蛇|龜殼花|赤尾[鮐青]|青竹絲|鎖鏈蛇|鎖鍊蛇)/, STING_RE], ["T63.08"], "toxic effect venom other African Asian snake accidental"],
+  [[/^(?!.*(無毒|沒毒|沒有毒|皮蛇)).*蛇/, STING_RE], ["T63.0","W59.11"], "toxic effect unspecified snake venom accidental"],
+  [[/下巴/, /裂傷/], ["S01.8"], "laceration without foreign body other part head", /laceration/i],   // 官方索引 Laceration, chin → head, specified site NEC
   [[/多處外傷|多重外傷|多重創傷|多發性(外傷|創傷)|multiple (trauma|injur)|polytrauma/i], ["T07"], "multiple injuries"],
   [[/角膜/, /擦傷|刮傷|磨損|破皮|破損/], ["S05.0"], "corneal abrasion"],
   [[/^(?!.*(拇|食|中|無名|小)指).*(手指|指頭|斷指)/, /截斷|截肢|離斷|斷指/], ["S68.6","S68.1"], "complete transphalangeal amputation FINGER"],
@@ -457,6 +464,40 @@ const SPECIFIER = ["tendon","muscle","fascia","ligament","artery","vein","nerve"
 const EXTRA_SKIP = new Set(["unspecified","without","other","not","elsewhere","classifiable","classified"]);
 
 // 片語直接對應碼：關鍵字比對救不了的臨床慣用語，直接指定正確碼置頂(臨床回饋持續補)
+// 急診口語整句 → 指定碼置頂(2026-12-25，以 CMS 2023 Index 核對)。整句比對，只容許前面的程度詞與後面的時間，不會咬到「氣喘」「帶狀疱疹眼病」等更具體的說法。
+const PHRASE_RE = [
+  ["(?:藥物|吃藥|服藥|藥)(?:過量|中毒)",["T50.901","T50.902","T50.904"]],
+  ["(?:吃藥|服藥|吞藥|藥物過量)自殺|(?:自殺|故意|蓄意).{0,2}(?:藥物|吃藥|服藥|吞藥)(?:過量|中毒)?",["T50.902"]],
+  ["(?:安眠藥|鎮靜劑)(?:過量|中毒)",["T42.71","T42.72","T42.74"]],
+  ["(?:普拿疼|乙醯胺酚|acetaminophen|paracetamol|panadol)\\s*(?:過量|中毒|overdose|poisoning|intoxication)",["T39.1X1","T39.1X2","T39.1X4"]],
+  ["一氧化碳中毒|(?:co|carbon monoxide)\\s*中毒",["T58.91","T58.92","T58.94"]],
+  ["燒炭自殺",["T58.2X2","T58.92"]],
+  ["到院前?(?:已)?死亡|\\bdoa\\b|dead on arrival",["R99","I46.9"]],
+  ["到院前(?:心肺功能|心跳|心肺)(?:停止|驟停)",["I46.9"]],
+  ["癲癇(?:發作)?",["G40.909"]],
+  ["新冠(?:肺炎|病毒)?(?:感染|確診)?|武漢肺炎|covid(?:-?19)?",["U07.1"]],
+  ["酒醉|喝醉|喝醉酒|(?:急性)?酒精中毒",["F10.129","F10.929"]],
+  ["(?:急性)?盲腸炎",["K35.80","K37"]],
+  ["牙痛",["K08.89"]],
+  ["耳石(?:脫落|症|掉落)|良性陣發性(?:姿勢性|位置性)?(?:眩暈|暈眩)",["H81.10","H81.11","H81.12","H81.13"]],
+  ["(?:解|大)?血便|大便(?:帶|有)血",["K92.1"]],
+  ["(?:急性)?腹瀉",["R19.7"]],
+  ["(?:會|呼吸)?喘(?:不過氣)?|呼吸不過來",["R06.02","R06.00"]],
+  ["胸口?悶",["R07.89"]],
+  ["昏倒|昏厥|暈倒|暈厥",["R55"]],
+  ["(?:腰|下背)(?:部)?(?:痛|酸|酸痛|痠痛)",["M54.50"]],
+  ["(?:急性)?(?:缺血性|梗塞性)?中風",["I63.9"]],
+  ["出血性中風",["I61.9"]],
+  ["小中風|暫時性腦缺血(?:發作)?",["G45.9"]],
+  ["感冒",["J00","J06.9"]],
+  ["流感|流行性感冒",["J11.1","J10.1"]],
+  ["氣喘(?:急性)?(?:發作|惡化)",["J45.901"]],
+  ["(?:copd|慢性阻塞性肺(?:疾)?病|慢阻肺)\\s*(?:with\\s*)?(?:ae|acute exacerbation|(?:併|合併)?(?:急性)?(?:發作|惡化))",["J44.1"]],
+  ["acs|acute coronary syndrome|急性冠心症|急性冠狀動脈(?:症候群|綜合症)",["I24.9"]],
+  ["膽囊炎",["K81.9","K81.0"]],
+  ["肺炎",["J18.9"]],
+  ["帶狀[疱皰]疹|皮蛇",["B02.9","B02.8"]],
+].map(([re,codes])=>[new RegExp("^(?:有|很|好|突然|突發|一直|反覆|確診|感染|\\s)*(?:"+re+")(?:[\\s,，]*(?:約|已|了|\\s)*[\\d一二三兩四五六七八九十半數幾]+\\s*個?(?:天|日|小時|分鐘|週|周|月|年|次))?$","i"),codes]);
 const PHRASE_CODE = {
   // 保守預設：沒有併發症/病因/急性惡化等限定詞時，不替使用者擅加更特異條件。
   "dm":["E11.9"],"t2dm":["E11.9"],"niddm":["E11.9"],"diabetes":["E11.9"],
@@ -613,6 +654,6 @@ const FRACTURE_CHIPS = {
 if (typeof module !== "undefined" && module.exports) {
   module.exports = { SEV_ORDER, SYN, STOP, ABBR, QUERY_REWRITES, AMBIGUOUS_ABBR, SAFETY_QUALIFIERS,
     TRAUMA_TYPE, TRAUMA_PART, TRAUMA_MAP, NAMED_BONE,
-    INJURY_NAME, CELLULITIS_RE, CELLULITIS_OTHER_RE, CELLULITIS_SITE, TOE_UNNAMED_RE, LOC_RE, LOC_NEG_RE, LOC_UNKNOWN_RE, LOC_NUM, LOC_STATED_RE, LOC_FEW_MIN_RE, LOC_TIME_RE, LOC_DURATION_RE, TBI_RE, BLEED_RE, TRAUMATIC_RE, CHRONIC_RE, TRAUMA_LAY, TRAUMA_RULES, BURN_RE, CORROSION_RE, BURN_NOT_SKIN_RE, BURN_DEGREE, BURN_SITE, WOUND_KIND, WOUND_SITE, ABD_QUADRANT, FINGER_NAME, SPECIFIER, EXTRA_SKIP, PHRASE_CODE, FRACTURE_CHIPS };
+    PHRASE_RE, INJURY_NAME, CELLULITIS_RE, CELLULITIS_OTHER_RE, CELLULITIS_SITE, TOE_UNNAMED_RE, LOC_RE, LOC_NEG_RE, LOC_UNKNOWN_RE, LOC_NUM, LOC_STATED_RE, LOC_FEW_MIN_RE, LOC_TIME_RE, LOC_DURATION_RE, TBI_RE, BLEED_RE, TRAUMATIC_RE, CHRONIC_RE, TRAUMA_LAY, TRAUMA_RULES, BURN_RE, CORROSION_RE, BURN_NOT_SKIN_RE, BURN_DEGREE, BURN_SITE, WOUND_KIND, WOUND_SITE, ABD_QUADRANT, FINGER_NAME, SPECIFIER, EXTRA_SKIP, PHRASE_CODE, FRACTURE_CHIPS };
   Object.assign(globalThis, module.exports);
 }

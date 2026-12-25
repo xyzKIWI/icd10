@@ -369,6 +369,33 @@ function locGuard(){
   console.log(`意識喪失第 6 碼：${want.length+2-bad.length}/${want.length+2}`); bad.forEach(b=>console.log("  ❌ "+b));
   return !bad.length;
 }
+// 急診口語與一句多件事(2026-12-25)：走網頁真正流程，各組第 1 名依序比對；"" = 應擋下
+function commonGuard(){
+  const want={
+    "藥物過量":"T50.901","安眠藥過量":"T42.71","普拿疼過量":"T39.1X1","吃藥自殺":"T50.902","燒炭自殺":"T58.2X2","一氧化碳中毒":"T58.91","到院前死亡":"R99","到院前心肺功能停止":"I46.9",
+    "癲癇":"G40.909","癲癇重積狀態":"G40.901","新冠":"U07.1","新冠肺炎":"U07.1","酒醉":"F10.129","急性酒精中毒":"F10.129","盲腸炎":"K35.80","牙痛":"K08.89","牙齒痛":"K08.89","耳石脫落":"H81.10","血便":"K92.1",
+    "拉肚子":"R19.7","喘":"R06.02","喘兩天":"R06.02","氣喘":"J45.909","胸悶":"R07.89","昏倒":"R55","腰痛":"M54.50","腰痛伴有坐骨神經痛":"M54.40","中風":"I63.9","出血性中風":"I61.9","小中風":"G45.9",
+    "感冒":"J00","流感":"J11.1","氣喘發作":"J45.901","COPD AE":"J44.1","ACS":"I24.9","膽囊炎":"K81.9","急性膽囊炎":"K81.0","肺炎":"J18.9","帶狀疱疹":"B02.9",
+    "下巴撕裂傷":"S01.81","下巴擦傷":"S00.81","蛇咬":"T63.001","右小腿蛇咬傷":"T63.001","眼鏡蛇咬傷":"T63.041","雨傘節咬傷":"T63.081","無毒蛇咬傷":"W59.11",
+    "頭部外傷，無頭痛、嘔吐、意識喪失":"S09.90","腦震盪，無頭痛、嘔吐、意識喪失":"S06.0X0","腦震盪 無頭痛、嘔吐":"S06.0XA","發燒，無咳嗽、嘔吐":"R50.9","否認胸痛、呼吸困難、發燒":"","沒有發燒、咳嗽":"",
+    "無力、嘔吐":"R53.1 R11.10","腹痛、嘔吐、腹瀉":"R10.9 R11.10 R19.7","頭部外傷，無骨折、右前臂擦傷":"S09.90 S50.811",
+    "腦震盪，右前臂擦傷":"S06.0XA S50.811","腦震盪 右前臂擦傷":"S06.0XA S50.811","腦震盪，右前臂擦傷，左膝挫傷":"S06.0XA S50.811 S80.02","右前臂擦傷，左膝挫傷":"S50.811 S80.02",
+    "腦震盪 GCS 15":"S06.0XA","腦震盪，GCS E4V5M6，無意識喪失":"S06.0X0","頭部外傷 GCS 15":"S09.90","GCS 15":"R40.2410",
+    "腦震盪 無骨折 意識喪失":"S06.0X9","腦震盪，疑似右前臂骨折":"S06.0XA","疑似腦震盪，右前臂擦傷":"",
+  };
+  const bad=[];
+  for(const [q,c] of Object.entries(want)){
+    const got=C.analyzeQuery(q).queries.map(x=>(C.searchCore(IDX,x,"all")[0]||[])[1]?.e.c||"無結果").join(" ");
+    if(got!==c) bad.push(q+" → "+(got||"擋下")+"（應為 "+(c||"擋下")+"）");
+  }
+  for(const q of ["藥物過量","安眠藥過量","普拿疼過量","藥物中毒"])
+    if(C.searchCore(IDX,q,"all").some(([s,i])=>/^(underdosing|adverse)/i.test(i.e.en))) bad.push(q+" 清單混入劑量不足／不良反應");
+  if(!C.analyzeQuery("腦震盪 無骨折 意識喪失").warnings.some(w=>/已當成有/.test(w))) bad.push("空格隔開的意識喪失應提示已當成有");
+  const n=Object.keys(want).length+5;
+  console.log(`急診口語與一句多件事：${n-bad.length}/${n}`); bad.forEach(b=>console.log("  ❌ "+b));
+  return !bad.length;
+}
+const commonOk = commonGuard();
 function traumaTop1Guard(){
   const want=[
     ["脖子撕裂傷","S11.91"],["脖子挫傷","S10.93"],["脖子燙傷","T20.07"],["後頸擦傷","S10.81"],["頸後撕裂傷","S11.81"],["後頸蟲咬","S10.86"],["後頸扭傷","S13.4"],
@@ -437,4 +464,4 @@ const prefixOk = prefixGuard();
 const chipsOk = chipsGuard();
 const traumaOk = traumaTop1Guard();
 console.log(`=== ${pass}/${cases.length} 通過 ｜ 平均單次查詢 ${ms.toFixed(1)} ms（${IDX.length} 條目）===`);
-process.exit(pass===cases.length && guardOk && fingerOk && midOk && latOk && prefixOk && chipsOk && traumaOk && locOk?0:1);
+process.exit(pass===cases.length && guardOk && fingerOk && midOk && latOk && prefixOk && chipsOk && traumaOk && locOk && commonOk?0:1);

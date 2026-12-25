@@ -403,19 +403,56 @@ function splitClinicalQuery(q){
   return uniqueStrings(out);
 }
 
+// 「無頭痛、嘔吐、意識喪失」：否定詞管到整串頓號，不可拆開後把後面幾項當成有。
+// 例外：後項以「有／左／右」開頭，或自帶部位的明確傷型(無骨折、右前臂擦傷)，視為另一個診斷。
+function foldNegatedList(text,warnings){
+  return text.replace(/(?<!有)(無(?!力|尿|名|菌|明示|併發|異物|移位|法|效|痛性|汗|精|月經|脈|毒)|沒有?|否認(?:有)?)([^,，。;；\n、]+(?:、[^,，。;；\n、]+)+)/g,(m,neg,list,at,all)=>{
+    const items=list.split("、").map(x=>x.trim());
+    const own=(x,i)=>i>0&&(/^(有|伴有|左|右|雙)/.test(x)||hasOwnInjury(x));
+    const denied=items.filter((x,i)=>!own(x,i)), rest=items.filter(own);
+    const tail=rest.length?"、"+rest.join("、"):"";
+    if(TBI_RE.test(all.slice(0,at))&&denied.some(x=>LOC_RE.test(x))){
+      const others=denied.filter(x=>!LOC_RE.test(x));
+      if(others.length) warnings.push("已略過句中的否定內容：「"+others.join("、")+"」。");
+      return "無意識喪失"+tail;
+    }
+    return neg+denied.join("或")+tail;
+  });
+}
+// 自帶傷型與部位、可單獨成立的外傷診斷
+function hasOwnInjury(x){
+  return TBI_RE.test(x)||(TRAUMA_TYPE.some(([re])=>re.test(x))||/扭傷|拉傷|脫臼|燒燙傷|燙傷|燒傷|咬傷|穿刺傷|割傷|切傷/.test(x))&&!!traumaPart(x);
+}
+// 「腦震盪，右前臂擦傷」「右前臂擦傷，左膝挫傷」：逗號兩側各自是完整外傷診斷才拆
+function splitInjuries(clause){
+  if(!hasCJK(clause)) return [clause];
+  const out=[];
+  for(const part of clause.split(/[,，]\s*/)){
+    const last=out[out.length-1];
+    if(!out.length||hasOwnInjury(last)&&hasOwnInjury(part)&&!/^(無|沒|未|否認|疑似|懷疑|可能|排除|伴|併|合併)/.test(part)&&!/^(疑似|懷疑|可能|排除)/.test(last)) out.push(part);
+    else out[out.length-1]=last+"，"+part;
+  }
+  return out.flatMap(x=>{
+    const m=x.match(/^(\S*腦震盪)\s+((?:左|右|雙).+)$/);
+    return m&&hasOwnInjury(m[2])?[m[1],m[2]]:[x];
+  });
+}
 function analyzeQuery(q){
   // 保留換行給 splitClinicalQuery 當可靠分句；只壓縮同一行的水平空白。
-  const raw=canonicalText(q).replace(/\r\n?/g,"\n").replace(/[\t\f\v ]+/g," ").trim()
+  const warnings=[];
+  let raw=canonicalText(q).replace(/\r\n?/g,"\n").replace(/[\t\f\v ]+/g," ").trim()
     // 腦挫傷的官方名稱本身帶「及／and」，不是兩個診斷，不拆句
     .replace(/(大腦|小腦|腦幹)挫傷(?:及|[,，、])\s*(撕?裂傷)(?:及(出血))?/g,"$1挫傷$2$3")
     .replace(/contusion(?: and|,) laceration(?:,? and hemorrhage)? of (?=(?:right |left )?(?:cereb|brain ?stem))/gi,m=>m.replace(/,| and/g,""));
   if(!raw) return {queries:[],warnings:[],blocked:false};
-  const warnings=[];
+  raw=foldNegatedList(raw,warnings);
+  // 頭部外傷句裡的 GCS 分數不是診斷名稱，拿掉再查(單獨查 GCS 仍找 R40.2-)
+  if(TBI_RE.test(raw)||/外傷|顱內|頭部/.test(raw)) raw=raw.replace(/[,，(（]?\s*\bgcs\b\s*[:：=]?\s*(?:e\s*\d\s*v\s*[\dtae]\s*m\s*\d|\d{1,2}(?:\s*\/\s*15)?\s*分?)\s*[)）]?/gi," ").replace(/\s+([,，])/g,"$1").replace(/ +/g," ").trim()||raw;
   for(const [abbr,msg] of Object.entries(AMBIGUOUS_ABBR)){
     if(new RegExp("(^|[^a-z0-9])"+abbr+"([^a-z0-9]|$)","i").test(raw)) warnings.push(msg);
   }
 
-  const clauses=splitClinicalQuery(raw);
+  const clauses=splitClinicalQuery(raw).flatMap(splitInjuries);
   const active=[];
   for(let clause of clauses){
     // 「腦震盪，否認意識喪失」等：無意識喪失是 S06 的編碼條件，先取出來，最後再用官方用語接回去，免得被當成一般否定句
@@ -473,7 +510,11 @@ function analyzeQuery(q){
     }else{
       cut=clause.match(/^(.*?)(?:[,，]\s*|\s+)(?:無|否認|未見|未發現|排除)(.+)$/);
       if(cut && cut[1].trim()){
-        const stated=TBI_RE.test(cut[1])?(cut[2].match(LOC_STATED_RE)||[""])[0]:"";   // 「腦震盪 無骨折 有意識喪失」
+        let stated=TBI_RE.test(cut[1])?(cut[2].match(LOC_STATED_RE)||[""])[0]:"";   // 「腦震盪 無骨折 有意識喪失」
+        if(!stated&&TBI_RE.test(cut[1])){   // 「腦震盪 無骨折 意識喪失」：空格隔開、沒再寫「無」，當成有，並明講
+          stated=(cut[2].match(new RegExp("[\\s,，]+"+LOC_RE.source+".*$","i"))||[""])[0];
+          if(stated) warnings.push("「"+stated.replace(/^[\s,，]+/,"")+"」已當成有；若其實沒有，請寫「無意識喪失」。");
+        }
         clause=cut[1].trim()+stated;
         warnings.push("已略過句中的否定內容：「"+cut[2].slice(0,cut[2].length-stated.length).trim()+"」。");
       }
@@ -723,12 +764,14 @@ function searchCore(IDX,q,scope,prefixes,loc=locDigits(q)){
   // 片語直接對應碼：命中已知臨床慣用語→把指定碼置頂
   if(!pf){
     // 原字串比對優先；查無再用 norm 後 token 比對(縮寫/複數/lt→left 展開)，讓 lt radial fx、contusion of limbs 等變體也命中
-    const forced = PHRASE_CODE[canonicalText(q).toLowerCase().trim().replace(/\s+/g," ")] || PHRASE_CODE[qtoks.join(" ")];
+    const forced = PHRASE_CODE[canonicalText(q).toLowerCase().trim().replace(/\s+/g," ")] || PHRASE_CODE[qtoks.join(" ")] || (PHRASE_RE.find(([re])=>re.test(q.trim()))||[])[1];
     if(forced){
       const set=new Set(forced), top=[];
       for(const code of forced){ const it=IDX.find(x=>x.e.c===code); if(it) top.push([999,it]); }
       out = top.concat(out.filter(([s,it])=>!set.has(it.e.c)));
     }
+    // 過量／中毒與「劑量不足、不良反應」意思相反，不可混在同一張清單
+    if(/過量|中毒|自殺|\boverdos|\bpoison|\bintoxic/i.test(q)&&!/不足|不良反應|underdos|adverse/i.test(q)) out=out.filter(([s,it])=>!/^(underdosing|adverse effect)/i.test(it.e.en));
   }
   return out;
 }
