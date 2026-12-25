@@ -263,7 +263,8 @@ function chipsGuard(){
 // 中指守門：middle finger fracture 前3名必須全是「中指本尊」碼，S62.629(中段指骨之未明示手指)不可混入
 function middleFingerGuard(){
   const r=C.searchCore(IDX,"middle finger fracture","all").slice(0,3).map(x=>x[1].e);
-  const ok = r.length===3 && r.every(e=>/middle finger/i.test(e.en)) && !r.some(e=>e.c==="S62.629");
+  // 沒講左右的中指，官方歸 S62.608「其他手指」（specified finger with unspecified laterality），其後才是左右中指
+  const ok = r.length===3 && r[0].c==="S62.608" && r.slice(1).every(e=>/middle finger/i.test(e.en)) && !r.some(e=>e.c==="S62.629");
   console.log((ok?"✅":"❌")+" 中指守門：middle finger fracture 前3名 = "+r.map(e=>e.c).join(", "));
   return ok;
 }
@@ -380,6 +381,8 @@ function commonGuard(){
     "頭部外傷，無頭痛、嘔吐、意識喪失":"S09.90","腦震盪，無頭痛、嘔吐、意識喪失":"S06.0X0","腦震盪 無頭痛、嘔吐":"S06.0XA","發燒，無咳嗽、嘔吐":"R50.9","否認胸痛、呼吸困難、發燒":"","沒有發燒、咳嗽":"",
     "無力、嘔吐":"R53.1 R11.10","腹痛、嘔吐、腹瀉":"R10.9 R11.10 R19.7","頭部外傷，無骨折、右前臂擦傷":"S09.90 S50.811",
     "腦震盪，右前臂擦傷":"S06.0XA S50.811","腦震盪 右前臂擦傷":"S06.0XA S50.811","腦震盪，右前臂擦傷，左膝挫傷":"S06.0XA S50.811 S80.02","右前臂擦傷，左膝挫傷":"S50.811 S80.02",
+    "雙膝擦傷":"S80.212 S80.211","雙手擦傷":"S60.512 S60.511","雙腳燙傷":"T25.022 T25.021","雙踝骨折":"S82.843","右手及右膝擦傷":"S60.511 S80.211","右手肘、右膝、右踝擦傷":"S50.311 S80.211 S90.511",
+    "頭部外傷及右手擦傷":"S09.90 S60.511","左側肋骨骨折合併血胸":"S22.32 S27.1","肋骨骨折併氣胸":"S22.39 S27.0",
     "腦震盪 GCS 15":"S06.0XA","腦震盪，GCS E4V5M6，無意識喪失":"S06.0X0","頭部外傷 GCS 15":"S09.90","GCS 15":"R40.2410",
     "腦震盪 無骨折 意識喪失":"S06.0X9","腦震盪，疑似右前臂骨折":"S06.0XA","疑似腦震盪，右前臂擦傷":"",
   };
@@ -400,8 +403,8 @@ const commonOk = commonGuard();
 function commonDxGuard(){
   const bad=[],seen=new Map(),codes=new Set(DB.entries.map(e=>e.c)),t0=performance.now(); let n=0;
   const first=q=>C.analyzeQuery(q).queries.map(x=>(C.searchCore(IDX,x,"all")[0]||[])[1]?.e.c||"無結果").join(" ")||"擋下";
-  const check=(q,want)=>{n++;const got=first(q);if(got!==want)bad.push(q+" → "+got+"（應為 "+want+"）");};
-  for(const d of C.COMMON_DX){
+  const check=(q,want)=>{if(n++%SHARDS!==SHARD)return;const got=first(q);if(got!==want)bad.push(q+" → "+got+"（應為 "+want+"）");};
+  for(const d of C.COMMON_DX){   // 分段跑時只分攤耗時的搜尋；碼存在與別名重複每段都全查
     for(const c of d.codes.flatMap(c=>typeof c==="string"?[c]:Object.values(c).filter(Boolean))){n++;if(!codes.has(c))bad.push(d.en+" 的碼不存在："+c);}
     for(const k of d.exact){
       if(seen.has(k))bad.push("別名重複："+k+"（"+seen.get(k)+"、"+d.en+"）"); seen.set(k,d.en);
@@ -418,7 +421,11 @@ function commonDxGuard(){
   console.log(`急診常用診斷表：${n-bad.length}/${n}（${((performance.now()-t0)/1000).toFixed(1)} 秒）`); bad.forEach(b=>console.log("  ❌ "+b));
   return !bad.length;
 }
-const commonDxOk = commonDxGuard();
+// 平行跑用：--part=common（可加 :1/4 只跑四份中的第一份）只跑常用診斷表，--part=rest 跑其餘；不帶參數（CI）全部跑
+const [PART,SHARD_ARG]=(process.argv.find(a=>a.startsWith("--part="))||"").slice(7).split(":");
+const [SHARD,SHARDS]=SHARD_ARG?[SHARD_ARG.split("/")[0]-1,+SHARD_ARG.split("/")[1]]:[0,1];
+const commonDxOk = PART==="rest" || commonDxGuard();
+if(PART==="common") process.exit(commonDxOk?0:1);
 function traumaTop1Guard(){
   const want=[
     ["脖子撕裂傷","S11.91"],["脖子挫傷","S10.93"],["脖子燙傷","T20.07"],["後頸擦傷","S10.81"],["頸後撕裂傷","S11.81"],["後頸蟲咬","S10.86"],["後頸扭傷","S13.4"],
@@ -440,7 +447,7 @@ function traumaTop1Guard(){
     ["腳踝扭傷 右","S93.401"],["右腳踝脫臼","S93.04"],["左手肘脫臼","S53.105"],["髖關節脫臼 右","S73.004"],["右肩脫臼","S43.004"],["下巴脫臼","S03.0"],
     ["左食指割傷","S61.211"],["右手割傷","S61.411"],["額頭割傷","S01.81"],["舌頭撕裂傷","S01.512"],["右眉撕裂傷","S01.111"],
     ["尾椎骨折","S32.2"],["薦椎骨折","S32.10"],["尾椎挫傷","S30.0"],["頸椎骨折","S12.9"],["第五頸椎骨折","S12.4"],["右上臂骨折","S42.301"],
-    ["右手指骨折","S62.609"],["右手指撕裂傷","S61.219"],["右手中指挫傷","S60.031"],["左手指刺傷","S61.239"],["左手指截斷","S68.619"],
+    ["右手指骨折","S62.609"],["右手指撕裂傷","S61.219"],["右手中指挫傷","S60.031"],["左手指刺傷","S61.239"],["左手指截斷","S68.119"],
     // 2026-12-24 第二批：非外傷也常打的中文句，逐句以 CMS 2023 Index／Tabular 核對
     ["右手蜂窩性組織炎","L03.113"],["左前臂蜂窩性組織炎","L03.114"],["右手指蜂窩性組織炎","L03.011"],["左腳蜂窩性組織炎","L03.116"],["左腳趾蜂窩性組織炎","L03.032"],["手蜂窩性組織炎","L03.119"],
     ["臉部蜂窩性組織炎","L03.211"],["臀部蜂窩性組織炎","L03.317"],["右腋下蜂窩性組織炎","L03.111"],["右眼窩蜂窩性組織炎","H05.011"],["右外耳蜂窩性組織炎","H60.11"],["左眼眶周圍蜂窩性組織炎","L03.213"],["cellulitis right hand","L03.113"],["蜂窩性組織炎","L03.90"],
@@ -453,6 +460,12 @@ function traumaTop1Guard(){
     // 沒講意識狀態＝官方 NOS＝第 6 碼 A；講了才給 0 或 9
     ["腦震盪","S06.0XA"],["外傷性硬膜下出血","S06.5XA"],["traumatic SDH","S06.5XA"],["腦震盪 無意識喪失","S06.0X0"],["腦震盪 意識喪失","S06.0X9"],["外傷性硬膜下出血 無意識喪失","S06.5X0"],["concussion, no LOC","S06.0X0"],["頭部外傷 無意識喪失","S09.90"],
     ["右食指截斷","S68.110"],
+    // 2026-12-25 外傷常用詞：腳＝足部不是腳趾、沒講左右不可給左手、指甲受損、口語斷裂
+    ["右腳挫傷","S90.31"],["右腳扭傷","S93.601"],["左腳撕裂傷","S91.312"],["右腳骨折","S92.901"],["左腳第五蹠骨骨折","S92.352"],["左腳拇趾骨折","S92.402"],["右腳大拇趾挫傷","S90.111"],
+    ["食指骨折","S62.608"],["中指骨折","S62.608"],["食指割傷","S61.218"],["小指脫臼","S63.258"],["第四掌骨骨折","S62.308"],["左第四指骨折","S62.605"],["index finger fracture","S62.608"],
+    ["右中指指甲下血腫","S60.131"],["右大腳趾指甲脫落","S91.201"],["右食指指甲脫落","S61.300"],["鼻骨斷裂","S02.2"],["左側肋骨裂","S22.32"],["鎖骨骨裂","S42.009"],["頭骨骨折","S02.91"],["右股骨頭骨折","S72.051"],["枕骨裂露腦畸形","Q00.2"],
+    ["外傷性SDH 無意識喪失","S06.5X0"],["外傷性SAH","S06.6XA"],["tSAH","S06.6XA"],["車禍 腦出血","S06.36"],["車禍 硬腦膜下出血","S06.5XA"],["車禍 頭部外傷","S09.90"],["車禍 左膝挫傷","S80.02"],["尾椎痛 跌倒","M53.3"],
+    ["左小腿開放性骨折","S82.92"],["右眼周瘀青","S00.11"],["跌倒 髖部疼痛","M25.559"],["左手小指肌腱斷裂","S66.902"],["左鎖骨挫傷","S40.012"],["左臉挫傷","S00.83"],["膝蓋骨脫臼","S83.006"],["右腳跟骨折","S92.001"],["雙踝骨折","S82.843"],
   ];
   let ok=true;
   for(const [q,code] of want){

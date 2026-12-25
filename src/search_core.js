@@ -359,11 +359,16 @@ function looksLikeDiagnosis(s){
     .some(t=>Object.prototype.hasOwnProperty.call(ABBR,t));
 }
 const BLOCKING_AMBIGUOUS_ABBR = new Set(["cp","pe","ra","ms","pta","ca","af","loc"]);
-const EXPLICIT_INJURY_RE=/contus|fractur|sprain|lacerat|abrasion|bruise|wound|injur|挫傷|骨折|扭傷|裂傷|撕裂|擦傷|瘀傷|外傷/i;
+const EXPLICIT_INJURY_RE=/contus|fractur|sprain|lacerat|abrasion|bruise|wound|injur|挫傷|骨折|扭傷|裂傷|撕裂|擦傷|瘀傷|外傷|燙傷|燒傷|咬傷|刺傷|割傷|拉傷|脫臼/i;
+// 「右手及右膝擦傷」：傷型只寫在最後，前面的部位也要帶到。官方名稱（腕部及手部、踝部及足部）不在此列。
+const LIMB_PART="(?:手腕|腕|手肘|手掌|手背|手指|手臂|前臂|上臂|手|膝蓋|膝|小腿|大腿|腳踝|踝|腳背|腳趾|腳|肩膀|肩|臉頰|臉|額頭|頭皮|下巴|鼻子|胸部|腹部|背部|臀部)";
+const SHARED_INJURY_RE=new RegExp("([左右雙]?"+LIMB_PART+")\\s*(?:、|及|與|和)\\s*(?=(?:[左右雙]?"+LIMB_PART+"\\s*(?:、|及|與|和)\\s*)*[左右雙]?"+LIMB_PART+"(擦挫傷|擦傷|挫傷|撕裂傷|割傷|燙傷|燒傷|扭傷|拉傷|骨折|咬傷|刺傷))","g");
 function expandBilateralInjury(s){
   if(!EXPLICIT_INJURY_RE.test(s)) return [s];
   if(/\bbilateral\b/i.test(s)) return [s.replace(/\bbilateral\b/ig,"left"),s.replace(/\bbilateral\b/ig,"right")];
   if(/雙側|雙邊|兩側/.test(s)) return [s.replace(/雙側|雙邊|兩側/g,"左側"),s.replace(/雙側|雙邊|兩側/g,"右側")];
+  // 雙手／雙膝／兩腳：沒有「雙側」碼的部位，左右各給一碼。「雙踝骨折」是 bimalleolar，不是兩隻腳踝。
+  if(/[雙兩](?:手|前臂|上臂|膝|小腿|大腿|腿|腳|足|肩|眼|耳|髖)/.test(s)) return ["左","右"].map(x=>s.replace(/[雙兩](?=手|前臂|上臂|膝|小腿|大腿|腿|腳|足|肩|眼|耳|髖)/g,x));
   return [s];
 }
 
@@ -373,6 +378,9 @@ function splitClinicalQuery(q){
   if(EXPLICIT_INJURY_RE.test(q)){
     q=q.replace(/\b(?:left\s*(?:and|\/)\s*right|right\s*(?:and|\/)\s*left)\b/gi,"bilateral");
     q=q.replace(/左\s*、\s*右|右\s*、\s*左|左右|右左/g,"雙側");
+    q=q.replace(SHARED_INJURY_RE,"$1$2、");
+    q=q.replace(new RegExp("(腦震盪|外傷|擦傷|挫傷|裂傷|骨折|扭傷|脫臼|燙傷)\\s*(?:合併|併|及|與|和)\\s*(?=[左右雙]?"+LIMB_PART+")","g"),"$1、");
+    q=q.replace(/肋骨骨折\s*(?:合併|併|伴有?|及)\s*(?:外傷性)?(氣血胸|血胸|氣胸)/g,"肋骨骨折、外傷性$1");
   }
   // 既有急診尾綴不是第二個診斷，先移除，避免逗號被誤判為多診斷。
   q=q.replace(/[,;，；]?\s*(cause|focus|etiology)\s+(to\s+be\s+)?determin\w*/gi," ").trim();
@@ -709,7 +717,8 @@ function searchCore(IDX,q,scope,prefixes,loc=locDigits(q)){
   const rule = explicitPf ? null : traumaRule(q);
   if(rule){
     const hit=searchCore(IDX,rule.q,scope,narrowPrefixes(IDX,rule.prefixes,rule.must),loc);
-    if(hit.length) return hit;
+    // 規則挑好碼段後，常用診斷表指定的碼仍放最前面
+    if(hit.length){ const top=(common||[]).map(c=>IDX.find(x=>x.e.c===c)).filter(Boolean).map(it=>[999,it]); return nailFirst(IDX,q,top.concat(hit.filter(([s,it])=>!(common||[]).includes(it.e.c)))); }
   }
   const parsed = explicitPf ? null : traumaParse(q);
   const traumaPf = parsed && narrowPrefixes(IDX,parsed.prefixes,parsed.must);
@@ -781,7 +790,20 @@ function searchCore(IDX,q,scope,prefixes,loc=locDigits(q)){
     // 過量／中毒與「劑量不足、不良反應」意思相反，不可混在同一張清單
     if(/過量|中毒|自殺|\boverdos|\bpoison|\bintoxic/i.test(q)&&!/不足|不良反應|underdos|adverse/i.test(q)) out=out.filter(([s,it])=>!/^(underdosing|adverse effect)/i.test(it.e.en));
   }
+  // 指甲受損：同一根手指／腳趾有「with damage to nail」的碼就用那個
+  if(!explicitPf) out=nailFirst(IDX,q,out);
+  // 只講「食指骨折」「第四掌骨骨折」沒講左右：先給未明示側別的碼，不替使用者選左手
+  if(!explicitPf&&!hasLeft&&!hasRight&&out.length&&/\b(left|right)\b/i.test(out[0][1].e.en)&&/finger|metacarpal/i.test(out[0][1].e.en)){
+    const base=out[0][1].e.c.slice(0,-1);
+    const sib=IDX.find(x=>x.e.c.length===base.length+1&&x.e.c.startsWith(base)&&!/\b(left|right)\b/i.test(x.e.en)&&/other (finger|metacarpal)|unspecified (index|middle|ring|little) finger/i.test(x.e.en));
+    if(sib) pin([sib.e.c]);
+  }
   return out;
+}
+function nailFirst(IDX,q,out){
+  if(!out.length||!/甲受損|damage to nail/i.test(q)||/未伴|without/i.test(q)||!/without damage to nail/i.test(out[0][1].e.en)) return out;
+  const en=out[0][1].e.en.replace("without damage to nail","with damage to nail"), nail=IDX.find(x=>x.e.en===en);
+  return nail?[[999,nail]].concat(out.filter(([s,it])=>it!==nail)):out;
 }
 if(typeof module!=="undefined")module.exports={SEV_ORDER,SYN,canonicalText,hasCJK,norm,levLE,indexEntry,scoreEntry,
   buildCode,whyHit,needMore,analyzeQuery,encounterChoice,searchCore,isCodeQuery,narrowPrefixes,suggestDx,COMMON_DX};

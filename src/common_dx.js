@@ -6,6 +6,19 @@
 //   碼前加 *：這個診斷沒有分側的碼，寫了左右仍給同一個碼
 //   別名前加 ~：只用在建議清單，不改搜尋結果（縮寫有兩種以上意思時用）
 // 預設碼以 CMS 2023 Index／Tabular 核對；test_search.js 的 commonDxGuard 逐一驗證。
+// 脊椎逐節骨折：C1–C7、T1–T12、L1–L5，未明示型別＋壓迫性（T5 以下官方兩節共用一碼）
+function spineRows(){
+  const N="一二三四五六七八九十".split("").concat("十一","十二"), out=[];
+  const add=(L,n,region,base,wedge)=>{
+    const lv=L+n, zh="第"+N[n-1]+region;
+    out.push(`${base}|${lv} fracture|${zh}骨折|${lv}骨折;${region}第${N[n-1]}節骨折;第${n}${region}骨折`);
+    if(wedge) out.push(`${wedge}|${lv} compression fracture|${zh}壓迫性骨折|${lv}壓迫性骨折;${region}第${N[n-1]}節壓迫性骨折;第${n}${region}壓迫性骨折`);
+  };
+  for(let n=1;n<=7;n++) add("C",n,"頸椎",`S12.${n-1}00`);
+  for(let n=1;n<=12;n++){const b="S22.0"+(n<5?n:4+Math.ceil((n-4)/2)); add("T",n,"胸椎",b+"9",b+"0,M48.54XA");}
+  for(let n=1;n<=5;n++) add("L",n,"腰椎",`S32.0${n}9`,`S32.0${n}0,M48.56XA`);
+  return out.join("\n");
+}
 const COMMON_DX_TEXT = `
 R50.9|fever|發燒|發燒待查;fuo;fever of unknown origin
 R51.9|headache|頭痛|
@@ -184,7 +197,7 @@ J01.90,J32.9|acute sinusitis|急性鼻竇炎|鼻竇炎;sinusitis
 R49.0|hoarseness|聲音沙啞|沙啞;失聲
 R09.81|nasal congestion|鼻塞|
 J34.89|rhinorrhea|流鼻水|鼻水;runny nose
-*R04.0|epistaxis|流鼻血|
+*R04.0|epistaxis|流鼻血|鼻子流血 外傷
 H66.91/H66.92/H66.90/H66.93|acute otitis media|急性中耳炎|中耳炎;aom;otitis media
 H60.91/H60.92/H60.90/H60.93|otitis externa|外耳炎|
 H92.01/H92.02/H92.09/H92.03|otalgia|耳朵痛|耳痛;earache;ear pain
@@ -198,7 +211,7 @@ H81.01/H81.02/H81.09/H81.03|Meniere disease|梅尼爾氏症|meniere;meniere's di
 K08.89|toothache|牙痛|
 K04.7|dental abscess|牙齒膿瘍|牙膿瘍;tooth abscess
 K12.1,K12.0|oral ulcer|口腔潰瘍|嘴破;嘴巴破;mouth ulcer
-R22.0|facial swelling|臉腫|臉部腫脹
+*R22.0|facial swelling|臉腫|臉部腫脹
 R59.0|neck lymphadenopathy|頸部淋巴結腫大|頸部淋巴腺腫大
 R13.10|dysphagia|吞嚥困難|
 H10.9|conjunctivitis|結膜炎|
@@ -383,7 +396,7 @@ M72.2|plantar fasciitis|足底筋膜炎|
 M77.9|tendinitis|肌腱炎|
 M79.10|myalgia|肌肉痛|肌肉痠痛;肌肉酸痛;muscle pain
 S06.0XA|concussion|腦震盪|
-S09.90|head injury|頭部外傷|
+S09.90|head injury|頭部外傷|撞到頭;頭撞到;頭部撞傷;頭部鈍傷;輕微頭部外傷;minor head injury
 S01.01|scalp laceration|頭皮撕裂傷|
 S22.31/S22.32/S22.39|rib fracture|肋骨骨折|
 S42.001/S42.002/S42.009|clavicle fracture|鎖骨骨折|
@@ -395,31 +408,31 @@ S72.001/S72.002/S72.009|femoral neck fracture|股骨頸骨折|
 S93.401/S93.402/S93.409|ankle sprain|踝關節扭傷|腳踝扭傷;腳踝扭到;踝扭傷
 S43.004/S43.005/S43.006|shoulder dislocation|肩關節脫臼|肩膀脫臼;肩脫臼
 S53.031/S53.032/S53.033|nursemaid elbow|牽拉肘|nursemaid's elbow;保母肘;pulled elbow
-S68.619|finger amputation|手指斷裂|斷指;手指截斷
+*S68.119,S68.619|finger amputation|手指斷裂|手指切斷;斷指;手指截斷
 S86.011/S86.012/S86.019|Achilles tendon rupture|阿基里斯腱斷裂|跟腱斷裂
-S13.4|whiplash injury|揮鞭傷|whiplash
+S13.4|whiplash injury|揮鞭傷|whiplash;鞭打症
 S01.512|tongue laceration|舌頭裂傷|舌頭撕裂傷
 S36.09|splenic rupture|脾臟破裂|脾破裂;spleen rupture
-T14.8|laceration|撕裂傷|
+T14.8|laceration|撕裂傷|割傷;切割傷;切傷;刀傷;被刀割傷;被刀割到;玻璃割傷;被玻璃割到;被紙割到
 T14.8|abrasion|擦傷|
-T14.8|contusion|挫傷|
-T07|multiple injuries|多處外傷|多處擦傷;多處挫傷
-W57|insect bite|蟲咬|蚊蟲咬傷
+T14.8|contusion|挫傷|擦挫傷;瘀青;瘀血;瘀傷;hematoma;血腫;bruise
+T07|multiple injuries|多處外傷|多處擦傷;多處挫傷;多處骨折;多重外傷;multiple trauma;multiple contusions;multiple abrasions;multiple fractures;全身多處擦傷;四肢擦傷
+W57|insect bite|蟲咬|蚊蟲咬傷;跳蚤咬;跳蚤咬傷;壁蝨咬;壁蝨咬傷;蜱蟲咬傷;tick bite;flea bite;被蚊子咬
 T63.441|bee sting|蜂螫|被蜜蜂叮;蜜蜂螫傷
-T63.621|jellyfish sting|水母螫傷|
-W54.0|dog bite|狗咬傷|
-W55.01|cat bite|貓咬傷|
-T63.001|snake bite|蛇咬傷|
-W46.0,Z77.21|needle stick injury|針扎|針扎傷;needlestick injury;needle stick
+T63.621|jellyfish sting|水母螫傷|被水母螫
+W54.0|dog bite|狗咬傷|被狗咬
+W55.01|cat bite|貓咬傷|被貓咬
+T63.001|snake bite|蛇咬傷|被蛇咬
+W46.0,Z77.21|needle stick injury|針扎|針扎傷;needlestick injury;needle stick;被針扎到
 Y04.0|assault|打架受傷|打架;被打
-T30.0|burn|燒燙傷|
-T30.4|chemical burn|化學燒傷|化學性灼傷
+T30.0|burn|燒燙傷|熱水燙傷;被熱水燙到;熱油燙傷;燙到;scald;scald burn
+T30.4|chemical burn|化學燒傷|化學性灼傷;化學灼傷
 T33.90|frostbite|凍傷|
 T67.01|heat stroke|中暑|熱中暑
 T67.5|heat exhaustion|熱衰竭|
 T68|hypothermia|失溫|體溫過低
 T75.1|drowning|溺水|near drowning
-T75.4|electric injury|觸電|電擊傷;electrical injury;electric shock
+T75.4|electric injury|觸電|電擊傷;electrical injury;electric shock;電到;被電到;electrocution
 T50.901,T50.902,T50.904|drug overdose|藥物過量|od
 T40.601,T40.602,T40.604,T50.901|illicit drug overdose|毒品過量|吸毒過量
 T45.511,T45.512,T45.514|anticoagulant overdose|抗凝血劑過量|warfarin overdose
@@ -432,7 +445,7 @@ T60.3X1,T60.3X2,T60.3X4|paraquat poisoning|巴拉刈中毒|paraquat intoxication
 T54.91,T54.92,T54.94|corrosive ingestion|喝漂白水|誤食漂白水;誤食鹽酸;喝鹽酸;誤食清潔劑
 A05.9|food poisoning|食物中毒|
 T61.771|pufferfish poisoning|河豚中毒|
-S61.511/S61.512/S61.519,X78.9|wrist cutting|割腕|wrist laceration
+S61.511/S61.512/S61.519,X78.9|wrist cutting|割腕|
 S61.519,X78.9,T14.91|self-inflicted wrist laceration|割腕自殺|
 T71.162,T71.164,T71.161|hanging|上吊|上吊自殺
 X80|jumping from height|跳樓|跳樓自殺
@@ -457,8 +470,163 @@ Z23|tetanus vaccination|破傷風預防|破傷風疫苗;打破傷風
 Z20.3,Z23|rabies exposure|狂犬病暴露|狂犬病預防;狂犬病疫苗;接觸狂犬病動物
 Z76.0|medication refill|拿藥|領藥
 Z02.79|medical certificate|開立診斷書|開診斷書
-`;
-const COMMON_DX_KEY = s => canonicalText(s).toLowerCase().replace(/\s+/g," ").trim();
+S01.81|chin laceration|下巴撕裂傷|下巴縫合;下巴裂傷
+S01.81,S01.419,S01.511|facial laceration|臉部撕裂傷|臉撕裂傷;face laceration;顏面撕裂傷
+S00.83|forehead contusion|額頭挫傷|額頭腫包;額頭血腫;額頭腫起來;forehead hematoma
+*S01.21|nasal laceration|鼻子撕裂傷|nose laceration;鼻部撕裂傷
+S01.111/S01.112/S01.119|eyebrow laceration|眉毛撕裂傷|
+S00.11/S00.12/S00.10,S05.11/S05.12/S05.10|eye contusion|眼睛挫傷|眼挫傷;眼睛鈍傷;眼睛被打到;黑眼圈 外傷;熊貓眼;眼周瘀青;眼眶瘀青;眼皮瘀青;black eye;eyelid contusion;periorbital contusion
+S01.511|lip laceration|嘴唇撕裂傷|嘴角裂傷;嘴角撕裂傷;嘴唇裂傷
+S40.011/S40.012/S40.019|clavicle contusion|鎖骨挫傷|鎖骨處挫傷
+S60.449|ring stuck on finger|手指卡戒指|戒指拔不下來;戒指卡住;ring stuck
+S61.441/S61.442/S61.449|fish hook in hand|魚鉤刺到手|手被魚鉤勾到;魚鉤勾到手
+S02.91,S02.0|linear skull fracture|顱骨線性骨折|線性顱骨骨折;頭骨線性骨折
+M25.551/M25.552/M25.559|hip pain|髖部疼痛|髖關節痛;髖痛
+S05.11/S05.12/S05.10|traumatic hyphema|外傷性前房出血|創傷性前房出血
+T15.01/T15.02/T15.00|corneal foreign body|角膜異物|
+T15.91/T15.92/T15.90|foreign body in eye|眼睛異物|鐵屑入眼;鐵屑噴到眼睛;異物入眼;砂子跑進眼睛
+S02.31/S02.32/S02.30|blowout fracture|眼眶底骨折|blow-out fracture;orbital floor fracture;眼眶爆裂性骨折
+S02.85|orbital fracture|眼眶骨折|orbit fracture
+S02.92|facial bone fracture|顏面骨骨折|臉骨骨折;臉部骨折;facial fracture;顏面骨折
+S02.91|skull fracture|顱骨骨折|頭骨骨折;頭蓋骨骨折
+S02.0|skull vault fracture|頭頂骨骨折|額骨骨折;頂骨骨折;frontal bone fracture;parietal bone fracture
+S02.101/S02.102/S02.109|basilar skull fracture|顱底骨折|skull base fracture;basal skull fracture
+S02.19|temporal bone fracture|顳骨骨折|
+S03.01/S03.02/S03.00|jaw dislocation|下巴脫臼|tmj dislocation;顳顎關節脫臼;下顎脫臼
+K08.89,S03.2|loose tooth|牙齒鬆動|牙齒搖動
+S06.9XA,S06.0XA|traumatic brain injury|外傷性腦損傷|創傷性腦損傷;tbi;mild tbi;輕度創傷性腦損傷
+S06.2XA|diffuse axonal injury|瀰漫性軸索損傷|dai
+S06.33A|brain contusion|腦挫傷|cerebral contusion
+S16.1,S13.4|neck strain|頸部拉傷|脖子拉傷;cervical strain
+S12.9|cervical spine fracture|頸椎骨折|c-spine fracture;cervical fracture
+S22.009|thoracic spine fracture|胸椎骨折|t-spine fracture;thoracic fracture
+S32.009|lumbar spine fracture|腰椎骨折|l-spine fracture;lumbar fracture
+S22.000,S32.000,M48.50XA|compression fracture|壓迫性骨折|脊椎壓迫性骨折;spine compression fracture;vertebral compression fracture
+S12.110,S12.120|odontoid fracture|齒突骨折|dens fracture;齒狀突骨折
+S12.130|hangman fracture|Hangman 骨折|hangman's fracture;絞刑者骨折
+S14.109|cervical spinal cord injury|頸椎脊髓損傷|頸髓損傷;cervical cord injury
+S14.109,S24.109,S34.109|spinal cord injury|脊髓損傷|sci
+S32.10|sacral fracture|薦椎骨折|sacrum fracture;骶骨骨折
+S30.0|coccyx contusion|尾椎挫傷|sacrum contusion;sacral contusion;薦椎挫傷;屁股著地;跌坐在地
+S39.012,S29.012|back strain|背部拉傷|low back strain;lower back strain;lumbar strain
+S33.9|low back sprain|下背扭傷|腰扭傷;腰扭到;lower back sprain;lumbar sprain
+S20.20,S20.219|chest contusion|胸部挫傷|胸口挫傷;胸部鈍傷;胸部鈍挫傷;blunt chest trauma
+S20.211/S20.212/S20.219|rib contusion|肋骨挫傷|chest wall contusion;胸壁挫傷
+S20.221/S20.222/S20.229,S30.0|back contusion|背部挫傷|
+S20.411/S20.412/S20.419,S30.810|back abrasion|背部擦傷|
+S21.211/S21.212/S21.219,S31.010|back laceration|背部撕裂傷|
+S22.20|sternal fracture|胸骨骨折|sternum fracture
+S27.1|traumatic hemothorax|外傷性血胸|創傷性血胸
+S27.321/S27.322/S27.329|pulmonary contusion|肺挫傷|lung contusion
+S26.91,S26.01|cardiac contusion|心臟挫傷|myocardial contusion
+S25.00|traumatic aortic injury|外傷性主動脈損傷|外傷性主動脈剝離;traumatic aortic dissection;aortic injury
+S30.1,S39.91|blunt abdominal trauma|腹部鈍傷|腹部鈍挫傷;腹部挫傷;bat;abdominal contusion;肚子被打;肚子被撞
+S36.439,S36.539|traumatic bowel perforation|外傷性腸穿孔|創傷性腸穿孔;腸穿孔 外傷
+S36.409,S36.509|bowel injury|腸道損傷|intestinal injury
+S37.29|traumatic bladder rupture|外傷性膀胱破裂|
+N32.89,S37.29|bladder rupture|膀胱破裂|
+S31.41,S31.119|perineal laceration|會陰撕裂傷|會陰部撕裂傷;perineum laceration;陰部撕裂傷;下體撕裂傷
+T79.4|traumatic shock|外傷性休克|創傷性休克;traumatic hemorrhagic shock;外傷性出血性休克
+S32.9,S32.89|pelvic fracture|骨盆骨折|pelvis fracture
+S32.501/S32.502/S32.509|pubic ramus fracture|恥骨骨折|pubis fracture;pubic fracture;恥骨枝骨折
+S43.101/S43.102/S43.109|AC joint dislocation|肩鎖關節脫臼|肩鎖關節脫位;肩鎖關節分離;ac joint separation;acromioclavicular dislocation
+S46.011/S46.012/S46.019|traumatic rotator cuff tear|外傷性旋轉肌撕裂|外傷性旋轉肌袖撕裂
+S42.301/S42.302/S42.309|humerus fracture|肱骨骨折|humeral fracture;humeral shaft fracture;肱骨幹骨折;上臂骨折
+S42.401/S42.402/S42.409|elbow fracture|手肘骨折|肘部骨折
+S53.104/S53.105/S53.106|elbow dislocation|手肘脫臼|肘關節脫臼
+S52.91/S52.92/S52.90|forearm fracture|前臂骨折|橈尺骨骨折;前臂雙骨骨折;both bone fracture;both bone forearm fracture;radius and ulna fracture
+S52.541/S52.542/S52.549|Smith fracture|Smith 骨折|smith's fracture
+S52.561/S52.562/S52.569|Barton fracture|Barton 骨折|barton's fracture
+S63.501/S63.502/S63.509|wrist sprain|手腕扭傷|手腕扭到;腕部扭傷
+S61.511/S61.512/S61.519|wrist laceration|手腕撕裂傷|手腕割傷;割腕傷口
+S63.91/S63.92/S63.90|hand sprain|手部扭傷|手扭到;手扭傷
+S62.001/S62.002/S62.009,S92.251/S92.252/S92.253|scaphoid fracture|舟狀骨骨折|手舟狀骨骨折
+S63.094/S63.095/S63.096|lunate dislocation|月狀骨脫臼|月狀骨脫位;perilunate dislocation
+S62.336/S62.337/S62.338|boxer's fracture|拳擊手骨折|boxer fracture;拳擊手骨折 第五掌骨
+S62.306/S62.307/S62.308|fifth metacarpal fracture|第五掌骨骨折|5th metacarpal fracture
+*S67.10|crushed finger|手指夾傷|手指被夾到;手指被門夾到;手指壓砸傷;手指壓傷;finger crush injury
+*S68.619,S68.629|fingertip amputation|指尖截斷|指尖斷裂
+*S60.10,S90.229|subungual hematoma|指甲下血腫|甲下血腫;指甲瘀血
+*S61.309,S91.209|nail avulsion|指甲脫落|指甲掀起;指甲掉了;手指甲脫落;fingernail avulsion
+*S61.319|nail bed laceration|指甲撕裂|甲床撕裂傷;指甲床撕裂傷
+*S66.309,M66.249|extensor tendon rupture|伸肌腱斷裂|extensor tendon injury;extensor tendon laceration
+*S66.109,M66.349|flexor tendon rupture|屈肌腱斷裂|flexor tendon injury;flexor tendon laceration
+*S66.901/S66.902/S66.909|hand tendon injury|手指肌腱斷裂|手部肌腱斷裂;手肌腱斷裂;食指肌腱斷裂;中指肌腱斷裂;無名指肌腱斷裂;小指肌腱斷裂
+S72.141/S72.142/S72.143|intertrochanteric fracture|股骨粗隆間骨折|itf;轉子間骨折;粗隆間骨折;股骨轉子間骨折
+S72.91/S72.92/S72.90|femur fracture|股骨骨折|femoral fracture;大腿骨折;大腿骨骨折
+S82.141/S82.142/S82.143|tibial plateau fracture|脛骨平台骨折|tibia plateau fracture
+S82.201/S82.202/S82.209,S82.401/S82.402/S82.409|tibia and fibula fracture|脛腓骨骨折|tib-fib fracture;tib fib fracture;tibia fibula fracture
+S82.891/S82.892/S82.899|ankle fracture|腳踝骨折|踝部骨折;踝骨折;踝關節骨折
+S82.841/S82.842/S82.843|bimalleolar fracture|雙踝骨折|bimalleolar ankle fracture
+S82.851/S82.852/S82.853|trimalleolar fracture|三踝骨折|trimalleolar ankle fracture
+S83.411/S83.412/S83.419|MCL tear|內側副韌帶斷裂|mcl injury;mcl rupture;內側副韌帶損傷;內側副韌帶撕裂
+S83.421/S83.422/S83.429|LCL tear|外側副韌帶斷裂|lcl injury;lcl rupture;外側副韌帶損傷;外側副韌帶撕裂
+S83.501/S83.502/S83.509|cruciate ligament tear|十字韌帶斷裂|十字韌帶損傷;十字韌帶撕裂
+S76.111/S76.112/S76.119|quadriceps tendon rupture|股四頭肌肌腱斷裂|股四頭肌腱斷裂
+S93.601/S93.602/S93.609|foot sprain|腳扭傷|腳扭到;足部扭傷;腳板扭傷
+S92.901/S92.902/S92.909|foot fracture|足部骨折|腳骨折;腳板骨折;腳掌骨折;腳斷掉
+S92.301/S92.302/S92.309|metatarsal fracture|蹠骨骨折|
+S92.351/S92.352/S92.353|Jones fracture|第五蹠骨骨折|5th metatarsal fracture;fifth metatarsal fracture;第五蹠骨基底骨折
+S93.324/S93.325/S93.326,S93.621/S93.622/S93.629|Lisfranc injury|跗蹠關節脫臼|lisfranc dislocation;lisfranc fracture
+S92.401/S92.402/S92.403|great toe fracture|大腳趾骨折|big toe fracture;大拇趾骨折;腳拇趾骨折
+S92.501/S92.502/S92.503|little toe fracture|小趾骨折|小腳趾骨折;lesser toe fracture
+S90.121/S90.122/S90.129|toe contusion|腳趾挫傷|踢到腳趾;腳趾踢到
+S91.331/S91.332/S91.339|foot puncture wound|踩到釘子|nail puncture foot;stepped on a nail;腳底踩到釘子;腳底刺傷;puncture wound foot
+*S91.209|toenail avulsion|腳趾甲脫落|趾甲脫落;腳指甲脫落;腳趾甲掀起
+T79.A0|traumatic compartment syndrome|外傷性腔室症候群|創傷性腔室症候群
+S62.91/S62.92/S62.90|hand fracture|手部骨折|手骨折;手斷掉
+S67.21/S67.22/S67.20|hand crush injury|手部壓砸傷|手被絞傷;手絞傷;手被壓到;手被夾到;crush injury hand
+S97.81/S97.82/S97.80|foot crush injury|足部壓砸傷|腳被壓到;腳被輪子壓到;腳被車輪輾過;腳壓傷
+T14.8|crush injury|壓砸傷|crushing injury
+S80.11/S80.12/S80.10|lower leg contusion|小腿挫傷|腿部挫傷;腿挫傷;leg contusion;shin contusion
+S83.91/S83.92/S83.90|knee sprain|膝蓋扭傷|膝蓋扭到;膝扭傷;膝關節扭傷;膝韌帶損傷
+S27.0|traumatic pneumothorax|外傷性氣胸|創傷性氣胸;氣胸 外傷;開放性氣胸
+S30.22|scrotal contusion|陰囊挫傷|陰囊血腫;睪丸挫傷;scrotal hematoma;testicular contusion
+S01.552,S00.572|tongue bite|舌頭咬傷|咬到舌頭
+S19.9,S14.109|cervical spine injury|頸椎損傷|neck injury;頸部損傷;c-spine injury
+S09.90,R11.10|head injury with vomiting|頭部外傷後嘔吐|頭部外傷併嘔吐
+S00.03|scalp hematoma|頭皮血腫|頭部血腫;後腦勺血腫;後腦杓血腫;頭部腫包;頭皮腫包;頭腫一包
+S62.602/S62.603/S62.608|middle finger fracture|中指骨折|
+M53.3|coccyx pain|尾椎痛|尾骨痛;coccydynia
+T14.8|fracture|骨折|開放性骨折;閉鎖性骨折;移位性骨折;粉碎性骨折;骨裂;骨頭裂開;骨頭斷掉;open fracture;closed fracture
+T14.8|dislocation|脫臼|關節脫臼
+T14.8|sprain|扭傷|扭到;韌帶斷裂;韌帶拉傷;韌帶撕裂;ligament tear;ligament injury
+T14.8|strain|拉傷|肌肉拉傷;肌腱斷裂;muscle strain;tendon rupture
+T14.8|open wound|開放性傷口|傷口;深部傷口;wound;傷口流血
+T14.8|stab wound|刺傷|穿刺傷;刀刺傷;被刀刺到;penetrating injury;puncture wound;被釘子刺到
+T14.8|splinter|木刺|被木刺刺到;魚鉤刺入;異物刺入皮膚
+T14.8|soft tissue injury|軟組織損傷|軟組織挫傷;degloving injury;脫套傷
+T14.90|sports injury|運動傷害|trauma;外傷;受傷
+T14.8,W34.00|gunshot wound|槍傷|gsw
+T14.8,W50.3|bite wound|咬傷|
+R58|massive bleeding|大量出血|流血不止;active bleeding;ecchymosis
+M84.40XA|pathological fracture|病理性骨折|
+M84.30XA|stress fracture|疲勞性骨折|壓力性骨折
+W50.3,Y04.1|human bite|人咬傷|被人咬;被人咬傷
+W53.11,W53.01|rat bite|老鼠咬傷|被老鼠咬
+T63.411|centipede bite|蜈蚣咬傷|被蜈蚣咬
+T63.421|ant bite|螞蟻咬傷|螞蟻咬;被螞蟻咬;紅火蟻叮咬;fire ant bite
+T63.301|spider bite|蜘蛛咬傷|被蜘蛛咬
+T63.691|sea urchin sting|海膽刺傷|踩到海膽;被海膽刺到
+T59.811,J70.5|smoke inhalation|濃煙嗆傷|吸入性嗆傷;嗆傷;inhalation injury;吸入濃煙
+T75.00,T75.01|lightning strike|雷擊|被雷打到
+V89.2|traffic accident|車禍|交通事故;ta;mva;road traffic accident
+V29.99|motorcycle accident|機車車禍|騎機車車禍
+V28.99|motorcycle fall|機車自摔|騎車跌倒;騎車自摔;機車滑倒;騎機車跌倒
+V19.9|bicycle accident|腳踏車車禍|自行車車禍
+V18.9|bicycle fall|腳踏車跌倒|騎腳踏車跌倒;自行車跌倒;腳踏車自摔
+V49.9|car accident|汽車車禍|開車車禍
+V03.10|pedestrian hit by car|行人被車撞|被車撞;被汽車撞;走路被車撞
+V02.10|pedestrian hit by motorcycle|行人被機車撞|被機車撞;走路被機車撞
+W17.89|fall from height|高處墜落|高處跌落;從高處墜落
+W06|fall from bed|從床上跌落|從床上跌下來;跌下床
+W10.9|fall from stairs|樓梯跌倒|從樓梯跌落;跌下樓梯
+W01.0|slip and fall|滑倒|踩空滑倒
+W20.8|struck by falling object|被東西砸到|被重物砸到
+W23.0|caught in machine|手被機器夾到|被機器夾到;被門夾到
+`+spineRows();
+const COMMON_DX_KEY = s => canonicalText(s).toLowerCase().replace(/\bfxs?\b/g,"fracture").replace(/\blac\b/g,"laceration")
+  .replace(/([a-z0-9])\s+(?=[\u4e00-\u9fff])(?![左右雙兩])/g,"$1").replace(/([\u4e00-\u9fff])\s+(?=(?!(?:left|right|lt|rt|bilateral)$)[a-z0-9])/g,"$1").replace(/\s+/g," ").trim();
 const COMMON_DX = COMMON_DX_TEXT.trim().split("\n").map(line=>{
   const [codes,en,zh,alias=""]=line.split("|"), anySide=codes[0]==="*";
   const al=alias.split(";").map(x=>x.trim()).filter(Boolean);
@@ -480,9 +648,14 @@ const commonCode = (c,side) => typeof c==="string" ? c : c[side||"U"]||c.U;
 function commonDxCodes(q){
   const raw=COMMON_DX_KEY(q), k=raw.replace(/^(?:突然|反覆|一直|有)+/,"")
     .replace(/[\s,，]*(?:約|已|了|\s)*(?:for )?[\d一二三兩四五六七八九十半數幾]+\s*個?(?:天|日|小時|分鐘|週|周|月|年|次|days?|hours?|weeks?)(?:了)?$/,"").trim();
-  let d=COMMON_DX_MAP.get(raw)||COMMON_DX_MAP.get(k), side="";   // 先比原句：「有機磷中毒」的「有」不是贅字
+  // 「車禍 頭部外傷」「尾椎痛 跌倒」：車禍／跌倒只是受傷原因，用診斷去比。
+  // 出血、氣血胸、剝離在外傷是另一組碼，不可去掉原因後當成非外傷，交回一般搜尋。
+  const CAUSE="(?:(?:騎|開)?(?:機車|汽車|腳踏車|自行車|騎車)?(?:車禍|跌倒|摔倒|自摔|滑倒)|被車撞|被打)(?:後|致)?";
+  const cut=k.replace(new RegExp("^"+CAUSE+"\\s+|\\s+"+CAUSE+"$"),"");
+  const inj=/出血|血腫|胸|剝離|破裂|穿孔|hemorrhage|\b(?:sdh|edh|sah|ich)\b/i.test(cut)&&!/挫傷|骨折/.test(cut)?k:cut;
+  let d=COMMON_DX_MAP.get(raw)||COMMON_DX_MAP.get(k)||COMMON_DX_MAP.get(inj), side="";   // 先比原句：「有機磷中毒」的「有」不是贅字
   if(!d){
-    const s=commonSide(k); if(!s.side) return null;
+    const s=commonSide(inj); if(!s.side) return null;
     d=COMMON_DX_MAP.get(s.rest); side=s.side;
     // 有寫左右，但這個診斷沒有分側的碼：只有標 * 的才照給，其餘交回一般搜尋
     if(!d||!(d.anySide||typeof d.codes[0]!=="string")) return null;
