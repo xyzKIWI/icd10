@@ -1,7 +1,11 @@
 // 純搜尋邏輯：瀏覽器與 Node 測試共用。無 DOM 依賴。
 // 詞表(SYN/ABBR/PHRASE_CODE/外傷表等)已抽到 lexicon.js——加詞只動那裡。Node 端在此 require 載入(掛 globalThis)；
 // 瀏覽器由 build_html.py 把 lexicon.js 併在本檔前面同一 <script>，這些常數自然在作用域內，故略過 require。
-if (typeof module !== "undefined" && typeof require !== "undefined") require("./lexicon.js");
+if (typeof module !== "undefined" && typeof require !== "undefined"){
+  require("./lexicon.js");
+  Object.assign(globalThis,{canonicalText,hasCJK});   // common_dx.js 載入時就要用
+  require("./common_dx.js");
+}
 
 function canonicalText(s){
   s=String(s==null?"":s);
@@ -679,6 +683,7 @@ function searchCore(IDX,q,scope,prefixes,loc=locDigits(q)){
   if(/[1-6]/.test(loc)) q=q.replace(LOC_TIME_RE," ");   // 時間長短已讀成第 6 碼，數字與單位不再拿去比對碼名
   if(TBI_RE.test(q)) q=q.replace(/昏迷(?!\s*(?:指數|量表))/g,"意識喪失");   // 腦震盪＋昏迷：找 S06，不是 R40.2 昏迷
   const explicitPf = (prefixes && prefixes.length) ? prefixes : null;   // 小人圖點擊傳入
+  let common=null;
   q=canonicalText(q);
   // 防呆：即使呼叫端忘了先 analyzeQuery，否定/不確定診斷也不回可複製碼；
   // 多診斷則要求呼叫端逐 queries 搜尋，避免跨子句混合側別與部位。
@@ -686,6 +691,7 @@ function searchCore(IDX,q,scope,prefixes,loc=locDigits(q)){
     const analysis=analyzeQuery(q);
     if(analysis.blocked || analysis.queries.length>1) return [];
     if(analysis.queries.length===1) q=analysis.queries[0];
+    common=commonDxCodes(q);   // 急診常用診斷表：要在外傷口語改寫之前比對原句
     for(const [re,to] of TRAUMA_LAY) q=q.replace(re,to);
   }
   if(!q.trim() && !explicitPf) return [];
@@ -762,18 +768,20 @@ function searchCore(IDX,q,scope,prefixes,loc=locDigits(q)){
   if(traumaPf && !res.length) res = collect(null);   // 外傷白名單查無 → 退回全域，不給空結果
   let out = res.slice(0, pf ? 60 : 25);
   // 片語直接對應碼：命中已知臨床慣用語→把指定碼置頂
+  const pin=codes=>{
+    const set=new Set(codes), top=[];
+    for(const code of codes){ const it=IDX.find(x=>x.e.c===code); if(it) top.push([999,it]); }
+    out = top.concat(out.filter(([s,it])=>!set.has(it.e.c)));
+  };
+  if(pf&&common) pin(common);
   if(!pf){
     // 原字串比對優先；查無再用 norm 後 token 比對(縮寫/複數/lt→left 展開)，讓 lt radial fx、contusion of limbs 等變體也命中
-    const forced = PHRASE_CODE[canonicalText(q).toLowerCase().trim().replace(/\s+/g," ")] || PHRASE_CODE[qtoks.join(" ")] || (PHRASE_RE.find(([re])=>re.test(q.trim()))||[])[1];
-    if(forced){
-      const set=new Set(forced), top=[];
-      for(const code of forced){ const it=IDX.find(x=>x.e.c===code); if(it) top.push([999,it]); }
-      out = top.concat(out.filter(([s,it])=>!set.has(it.e.c)));
-    }
+    const forced = PHRASE_CODE[canonicalText(q).toLowerCase().trim().replace(/\s+/g," ")] || common || PHRASE_CODE[qtoks.join(" ")] || (PHRASE_RE.find(([re])=>re.test(q.trim()))||[])[1];
+    if(forced) pin(forced);
     // 過量／中毒與「劑量不足、不良反應」意思相反，不可混在同一張清單
     if(/過量|中毒|自殺|\boverdos|\bpoison|\bintoxic/i.test(q)&&!/不足|不良反應|underdos|adverse/i.test(q)) out=out.filter(([s,it])=>!/^(underdosing|adverse effect)/i.test(it.e.en));
   }
   return out;
 }
 if(typeof module!=="undefined")module.exports={SEV_ORDER,SYN,canonicalText,hasCJK,norm,levLE,indexEntry,scoreEntry,
-  buildCode,whyHit,needMore,analyzeQuery,encounterChoice,searchCore,isCodeQuery,narrowPrefixes};
+  buildCode,whyHit,needMore,analyzeQuery,encounterChoice,searchCore,isCodeQuery,narrowPrefixes,suggestDx,COMMON_DX};

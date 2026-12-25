@@ -123,6 +123,7 @@ python src/test_data.py
 - `src/restore_build.py`：由 `index.html` 還原忽略版控的建置輸入。
 - `src/test_data.py`：資料版本、內容與別名回歸檢查。
 - `src/search_core.js`、`src/lexicon.js`：搜尋、正規化與同義詞邏輯。
+- `src/common_dx.js`：急診常用診斷表（打字建議與指定第一筆共用；加診斷只動這裡）。
 - `src/template.html`：單檔頁面模板。
 - `src/build_figure.py`：把小人圖熱區寫進頁面模板，含「軀幹細分」小區塊。
 - `src/build_html.py`：內嵌資料、程式與圖片，輸出 `dist/icd_ed.html`。

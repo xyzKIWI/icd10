@@ -194,6 +194,15 @@
         border-radius:8px;border:none;background:var(--panel);color:var(--sub);font-size:15px;
         cursor:pointer;display:none;line-height:1}
   .clearq.show{display:block}
+  .suggest{position:absolute;left:0;right:0;top:calc(100% + 4px);z-index:30;margin:0;padding:4px;list-style:none;
+    background:var(--card);border:1px solid var(--line);border-radius:12px;box-shadow:0 8px 24px rgba(0,0,0,.18);
+    max-height:min(60vh,420px);overflow-y:auto}
+  .suggest[hidden]{display:none}
+  .suggest li{display:flex;gap:10px;align-items:baseline;min-height:40px;padding:9px 10px;border-radius:8px;cursor:pointer;color:var(--txt)}
+  .suggest li[aria-selected="true"]{background:var(--panel)}
+  .suggest .sg-en{flex:1;min-width:0}
+  .suggest .sg-zh{margin-left:8px;color:var(--muted)}
+  .suggest .sg-code{font-variant-numeric:tabular-nums;font-weight:600}
   .clearq:active{transform:translateY(-50%) scale(.92)}
   .tool-title{cursor:pointer}
   .tool-title .caret{font-size:11px;color:var(--accent);margin-left:6px;font-weight:400}
@@ -230,8 +239,10 @@
 <div class="toolbar"><div class="toolbar-inner">
   <div class="searchbar">
     <input id="q" aria-label="診斷、縮寫或 ICD-10-CM 代碼" maxlength="500" autocomplete="off" autocapitalize="off" spellcheck="false"
+           role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="suggest"
            placeholder="例：contusion left forearm、左前臂挫傷、lt radial fx、頭部撕裂傷">
     <button class="clearq" id="clearQ" type="button" aria-label="清空" title="清空">✕</button>
+    <ul class="suggest" id="suggest" role="listbox" aria-label="常用診斷建議" hidden></ul>
   </div>
   <div class="scope">
     <button data-s="all" class="on" aria-pressed="true">全部</button>
@@ -1359,7 +1370,41 @@ qel.addEventListener("input",()=>{
   hideChips();
   toggleClearBtn();
 });
-clearQ.onclick=()=>{ qel.value=""; ACTIVE_PREFIXES=null; hideRefine();hideChips();toggleClearBtn(); search(""); qel.focus(); };
+clearQ.onclick=()=>{ qel.value=""; ACTIVE_PREFIXES=null; closeSuggest();hideRefine();hideChips();toggleClearBtn(); search(""); qel.focus(); };
+// 建議清單：打 app 就列出 appendicitis；↑↓ 選、Enter 帶入、Esc 關閉
+const sgBox=document.getElementById("suggest");
+let sgItems=[],sgAt=-1;
+function closeSuggest(){ sgItems=[];sgAt=-1;sgBox.hidden=true;sgBox.innerHTML="";qel.setAttribute("aria-expanded","false");qel.removeAttribute("aria-activedescendant"); }
+function markSuggest(at){
+  sgAt=at;
+  [...sgBox.children].forEach((li,i)=>{li.setAttribute("aria-selected",String(i===at));if(i===at)li.scrollIntoView({block:"nearest"});});
+  if(at>=0)qel.setAttribute("aria-activedescendant","sg"+at);else qel.removeAttribute("aria-activedescendant");
+}
+function showSuggest(){
+  const typed=qel.value.trim().toLowerCase();
+  const items=suggestDx(qel.value);
+  if(!items.length||(items.length===1&&items[0].text.toLowerCase()===typed)){closeSuggest();return;}
+  sgItems=items;
+  sgBox.innerHTML=items.map((d,i)=>`<li id="sg${i}" role="option" aria-selected="false" data-i="${i}"><span class="sg-en">${esc(d.en)}<span class="sg-zh">${esc(d.zh)}</span></span><span class="sg-code">${esc(d.code)}</span></li>`).join("");
+  sgBox.hidden=false;qel.setAttribute("aria-expanded","true");markSuggest(-1);
+}
+function takeSuggest(i){
+  const d=sgItems[i]; if(!d)return;
+  qel.value=d.text; qel.dispatchEvent(new Event("input",{bubbles:true}));   // 走一般打字流程，沿用小人圖收合等處理
+  clearTimeout(t); closeSuggest(); search(qel.value);
+}
+qel.addEventListener("input",showSuggest);
+qel.addEventListener("keydown",e=>{
+  if(e.isComposing||e.keyCode===229||sgBox.hidden)return;   // 注音／拼音選字中不攔
+  if(e.key==="ArrowDown"||e.key==="ArrowUp"){
+    e.preventDefault();
+    const n=sgItems.length; markSuggest(e.key==="ArrowDown"?(sgAt+1)%n:(sgAt<=0?n-1:sgAt-1));
+  }else if(e.key==="Enter"){ if(sgAt>=0){e.preventDefault();takeSuggest(sgAt);}else closeSuggest(); }
+  else if(e.key==="Escape"){e.preventDefault();closeSuggest();}
+});
+sgBox.addEventListener("mousedown",e=>e.preventDefault());   // 點建議時不讓輸入框失焦
+sgBox.addEventListener("click",e=>{const li=e.target.closest("li");if(li)takeSuggest(+li.dataset.i);});
+qel.addEventListener("blur",closeSuggest);
 // 點小人圖標題可再次收合
 document.getElementById("traumaTitle").onclick=()=>setTraumaVisible(false);
 document.querySelectorAll(".seg button").forEach(b=>b.setAttribute("aria-pressed",String(b.classList.contains("on"))));

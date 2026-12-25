@@ -61,8 +61,9 @@ def main() -> None:
     ensure_inputs()
     data = javascript_safe_json(DATA.read_text(encoding="utf-8"))
     lexicon = (ROOT / "src" / "lexicon.js").read_text(encoding="utf-8")
+    common_dx = (ROOT / "src" / "common_dx.js").read_text(encoding="utf-8")
     search_core = (ROOT / "src" / "search_core.js").read_text(encoding="utf-8")
-    core = lexicon + "\n" + search_core
+    core = lexicon + "\n" + common_dx + "\n" + search_core
     template = (ROOT / "src" / "template.html").read_text(encoding="utf-8")
 
     replacements = {

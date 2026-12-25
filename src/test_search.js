@@ -396,6 +396,29 @@ function commonGuard(){
   return !bad.length;
 }
 const commonOk = commonGuard();
+// 急診常用診斷表：每個名稱、別名、左右側都要把指定碼放第一筆，且碼存在；建議清單也要對
+function commonDxGuard(){
+  const bad=[],seen=new Map(),codes=new Set(DB.entries.map(e=>e.c)),t0=performance.now(); let n=0;
+  const first=q=>C.analyzeQuery(q).queries.map(x=>(C.searchCore(IDX,x,"all")[0]||[])[1]?.e.c||"無結果").join(" ")||"擋下";
+  const check=(q,want)=>{n++;const got=first(q);if(got!==want)bad.push(q+" → "+got+"（應為 "+want+"）");};
+  for(const d of C.COMMON_DX){
+    for(const c of d.codes.flatMap(c=>typeof c==="string"?[c]:Object.values(c).filter(Boolean))){n++;if(!codes.has(c))bad.push(d.en+" 的碼不存在："+c);}
+    for(const k of d.exact){
+      if(seen.has(k))bad.push("別名重複："+k+"（"+seen.get(k)+"、"+d.en+"）"); seen.set(k,d.en);
+      const c=d.codes[0]; check(k,typeof c==="string"?c:c.U);
+    }
+    if(typeof d.codes[0]!=="string"){const c=d.codes[0];
+      check("左側"+d.zh,c.L);check("右"+d.zh,c.R);check("left "+d.en,c.L);if(c.B)check("雙側"+d.zh,c.B);}
+    else if(d.anySide)check("左側"+d.zh,d.codes[0]);
+  }
+  const sug=(q,en)=>{n++;const got=C.suggestDx(q).map(x=>x.en);if(!got.includes(en))bad.push("建議 "+q+" 沒有 "+en+"："+got.join("、"));};
+  [["app","appendicitis"],["App","appendicitis"],["pneu","pneumonia"],["盲腸","appendicitis"],["闌","appendicitis"],["uti","urinary tract infection"],["af","atrial fibrillation"],
+   ["pe","pulmonary embolism"],["pe","pleural effusion"],["左肩","left shoulder pain"],["left kn","left knee pain"],["zoster","herpes zoster"]].forEach(x=>sug(...x));
+  for(const q of ["","a"," ","xyzq"]){n++;if(C.suggestDx(q).length)bad.push("不該有建議："+JSON.stringify(q));}
+  console.log(`急診常用診斷表：${n-bad.length}/${n}（${((performance.now()-t0)/1000).toFixed(1)} 秒）`); bad.forEach(b=>console.log("  ❌ "+b));
+  return !bad.length;
+}
+const commonDxOk = commonDxGuard();
 function traumaTop1Guard(){
   const want=[
     ["脖子撕裂傷","S11.91"],["脖子挫傷","S10.93"],["脖子燙傷","T20.07"],["後頸擦傷","S10.81"],["頸後撕裂傷","S11.81"],["後頸蟲咬","S10.86"],["後頸扭傷","S13.4"],
@@ -464,4 +487,4 @@ const prefixOk = prefixGuard();
 const chipsOk = chipsGuard();
 const traumaOk = traumaTop1Guard();
 console.log(`=== ${pass}/${cases.length} 通過 ｜ 平均單次查詢 ${ms.toFixed(1)} ms（${IDX.length} 條目）===`);
-process.exit(pass===cases.length && guardOk && fingerOk && midOk && latOk && prefixOk && chipsOk && traumaOk && locOk && commonOk?0:1);
+process.exit(pass===cases.length && guardOk && fingerOk && midOk && latOk && prefixOk && chipsOk && traumaOk && locOk && commonOk && commonDxOk?0:1);
