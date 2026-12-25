@@ -699,7 +699,21 @@ const TRAUMA_LAY = [
   [/臉頰(?=.*(擦|挫|瘀))/g, "臉部"],
 ];
 // [條件(全部命中), 碼段, 英文碼名用字, 碼名必含(可省)]
+const ROTATOR_RE = /旋轉(肌|環帶|袖)|rotator cuff/i, ROTATOR_TEAR_RE = /斷裂|斷掉|撕裂|破裂|\btear\b|\btorn\b|ruptur/i;
+// 受傷原因也算外傷；「無外傷」「非外傷性」不算
+const ROTATOR_TRAUMA_RE = new RegExp(TRAUMATIC_RE.source+"|車禍|跌倒|摔|撞|墜落|跌落","i");
+const RING_STUCK_RE = /戒指.*(卡|拔不|太緊|取不|脫不|勒)|(卡|勒).*戒指|\bring (is )?stuck\b|\bstuck ring\b/i;
 const TRAUMA_RULES = [
+  // 官方索引 Constriction, external, finger S60.44-、thumb S60.34-
+  [[RING_STUCK_RE, /拇指|thumb/i], ["S60.34"], "external constriction thumb"],
+  [[RING_STUCK_RE], ["S60.44"], "external constriction FINGER"],
+  // 官方索引 Tear, rotator cuff (nontraumatic) M75.1-；traumatic S46.01-
+  [[ROTATOR_RE, /割傷|切割|lacerat/i], ["S46.02"], "laceration muscle tendon rotator cuff shoulder"],
+  [[ROTATOR_RE, /拉傷|strain/i], ["S46.01"], "strain muscle tendon rotator cuff shoulder"],
+  [[ROTATOR_RE, ROTATOR_TEAR_RE, ROTATOR_TRAUMA_RE], ["S46.01"], "strain muscle tendon rotator cuff shoulder"],
+  [[ROTATOR_RE, ROTATOR_TEAR_RE, /不完全|部分|incomplete|partial/i], ["M75.11"], "incomplete rotator cuff tear rupture shoulder"],
+  [[ROTATOR_RE, ROTATOR_TEAR_RE, /完全|complete|full[- ]thickness/i], ["M75.12"], "complete rotator cuff tear rupture shoulder"],
+  [[ROTATOR_RE, ROTATOR_TEAR_RE], ["M75.10","M75.12","M75.11"], "unspecified rotator cuff tear rupture shoulder"],
   // 官方索引 Bite, snake → Venom；講明無毒才走 W59.1
   [[/^(?!.*(無毒|沒毒|沒有毒)).*眼鏡蛇/, STING_RE], ["T63.04"], "toxic effect cobra venom accidental"],
   [[/^(?!.*(無毒|沒毒|沒有毒)).*(雨傘節|百步蛇|龜殼花|赤尾[鮐青]|青竹絲|鎖鏈蛇|鎖鍊蛇)/, STING_RE], ["T63.08"], "toxic effect venom other African Asian snake accidental"],
@@ -2501,7 +2515,7 @@ function searchCore(IDX,q,scope,prefixes,loc=locDigits(q)){
   if(rule){
     const hit=searchCore(IDX,rule.q,scope,narrowPrefixes(IDX,rule.prefixes,rule.must),loc);
     // 規則挑好碼段後，常用診斷表指定的碼仍放最前面
-    if(hit.length){ const top=(common||[]).map(c=>IDX.find(x=>x.e.c===c)).filter(Boolean).map(it=>[999,it]); return nailFirst(IDX,q,top.concat(hit.filter(([s,it])=>!(common||[]).includes(it.e.c)))); }
+    if(hit.length){ const top=(common||[]).map(c=>IDX.find(x=>x.e.c===c)).filter(Boolean).map(it=>[999,it]); const all=nailFirst(IDX,q,top.concat(hit.filter(([s,it])=>!(common||[]).includes(it.e.c)))); return hasLeft||hasRight?all:sidelessFirst(IDX,all); }
   }
   const parsed = explicitPf ? null : traumaParse(q);
   const traumaPf = parsed && narrowPrefixes(IDX,parsed.prefixes,parsed.must);
@@ -2575,13 +2589,16 @@ function searchCore(IDX,q,scope,prefixes,loc=locDigits(q)){
   }
   // 指甲受損：同一根手指／腳趾有「with damage to nail」的碼就用那個
   if(!explicitPf) out=nailFirst(IDX,q,out);
-  // 只講「食指骨折」「第四掌骨骨折」沒講左右：先給未明示側別的碼，不替使用者選左手
-  if(!explicitPf&&!hasLeft&&!hasRight&&out.length&&/\b(left|right)\b/i.test(out[0][1].e.en)&&/finger|metacarpal/i.test(out[0][1].e.en)){
-    const base=out[0][1].e.c.slice(0,-1);
-    const sib=IDX.find(x=>x.e.c.length===base.length+1&&x.e.c.startsWith(base)&&!/\b(left|right)\b/i.test(x.e.en)&&/other (finger|metacarpal)|unspecified (index|middle|ring|little) finger/i.test(x.e.en));
-    if(sib) pin([sib.e.c]);
-  }
+  if(!explicitPf&&!hasLeft&&!hasRight) out=sidelessFirst(IDX,out);
   return out;
+}
+// 只講「食指骨折」「第四掌骨骨折」沒講左右：先給未明示側別的碼，不替使用者選左手
+function sidelessFirst(IDX,out){
+  if(!out.length) return out;
+  const {c,en}=out[0][1].e;
+  if(!/\b(left|right)\b/i.test(en)||!/finger|metacarpal/i.test(en)) return out;
+  const base=c.slice(0,-1), sib=IDX.find(x=>x.e.c.length===c.length&&x.e.c.startsWith(base)&&!/\b(left|right)\b/i.test(x.e.en)&&/other (finger|metacarpal)|unspecified (index|middle|ring|little) finger/i.test(x.e.en));
+  return sib?[[999,sib]].concat(out.filter(([s,it])=>it!==sib)):out;
 }
 function nailFirst(IDX,q,out){
   if(!out.length||!/甲受損|damage to nail/i.test(q)||/未伴|without/i.test(q)||!/without damage to nail/i.test(out[0][1].e.en)) return out;

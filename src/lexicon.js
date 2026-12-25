@@ -286,7 +286,21 @@ const TRAUMA_LAY = [
   [/臉頰(?=.*(擦|挫|瘀))/g, "臉部"],
 ];
 // [條件(全部命中), 碼段, 英文碼名用字, 碼名必含(可省)]
+const ROTATOR_RE = /旋轉(肌|環帶|袖)|rotator cuff/i, ROTATOR_TEAR_RE = /斷裂|斷掉|撕裂|破裂|\btear\b|\btorn\b|ruptur/i;
+// 受傷原因也算外傷；「無外傷」「非外傷性」不算
+const ROTATOR_TRAUMA_RE = new RegExp(TRAUMATIC_RE.source+"|車禍|跌倒|摔|撞|墜落|跌落","i");
+const RING_STUCK_RE = /戒指.*(卡|拔不|太緊|取不|脫不|勒)|(卡|勒).*戒指|\bring (is )?stuck\b|\bstuck ring\b/i;
 const TRAUMA_RULES = [
+  // 官方索引 Constriction, external, finger S60.44-、thumb S60.34-
+  [[RING_STUCK_RE, /拇指|thumb/i], ["S60.34"], "external constriction thumb"],
+  [[RING_STUCK_RE], ["S60.44"], "external constriction FINGER"],
+  // 官方索引 Tear, rotator cuff (nontraumatic) M75.1-；traumatic S46.01-
+  [[ROTATOR_RE, /割傷|切割|lacerat/i], ["S46.02"], "laceration muscle tendon rotator cuff shoulder"],
+  [[ROTATOR_RE, /拉傷|strain/i], ["S46.01"], "strain muscle tendon rotator cuff shoulder"],
+  [[ROTATOR_RE, ROTATOR_TEAR_RE, ROTATOR_TRAUMA_RE], ["S46.01"], "strain muscle tendon rotator cuff shoulder"],
+  [[ROTATOR_RE, ROTATOR_TEAR_RE, /不完全|部分|incomplete|partial/i], ["M75.11"], "incomplete rotator cuff tear rupture shoulder"],
+  [[ROTATOR_RE, ROTATOR_TEAR_RE, /完全|complete|full[- ]thickness/i], ["M75.12"], "complete rotator cuff tear rupture shoulder"],
+  [[ROTATOR_RE, ROTATOR_TEAR_RE], ["M75.10","M75.12","M75.11"], "unspecified rotator cuff tear rupture shoulder"],
   // 官方索引 Bite, snake → Venom；講明無毒才走 W59.1
   [[/^(?!.*(無毒|沒毒|沒有毒)).*眼鏡蛇/, STING_RE], ["T63.04"], "toxic effect cobra venom accidental"],
   [[/^(?!.*(無毒|沒毒|沒有毒)).*(雨傘節|百步蛇|龜殼花|赤尾[鮐青]|青竹絲|鎖鏈蛇|鎖鍊蛇)/, STING_RE], ["T63.08"], "toxic effect venom other African Asian snake accidental"],

@@ -718,7 +718,7 @@ function searchCore(IDX,q,scope,prefixes,loc=locDigits(q)){
   if(rule){
     const hit=searchCore(IDX,rule.q,scope,narrowPrefixes(IDX,rule.prefixes,rule.must),loc);
     // 規則挑好碼段後，常用診斷表指定的碼仍放最前面
-    if(hit.length){ const top=(common||[]).map(c=>IDX.find(x=>x.e.c===c)).filter(Boolean).map(it=>[999,it]); return nailFirst(IDX,q,top.concat(hit.filter(([s,it])=>!(common||[]).includes(it.e.c)))); }
+    if(hit.length){ const top=(common||[]).map(c=>IDX.find(x=>x.e.c===c)).filter(Boolean).map(it=>[999,it]); const all=nailFirst(IDX,q,top.concat(hit.filter(([s,it])=>!(common||[]).includes(it.e.c)))); return hasLeft||hasRight?all:sidelessFirst(IDX,all); }
   }
   const parsed = explicitPf ? null : traumaParse(q);
   const traumaPf = parsed && narrowPrefixes(IDX,parsed.prefixes,parsed.must);
@@ -792,13 +792,16 @@ function searchCore(IDX,q,scope,prefixes,loc=locDigits(q)){
   }
   // 指甲受損：同一根手指／腳趾有「with damage to nail」的碼就用那個
   if(!explicitPf) out=nailFirst(IDX,q,out);
-  // 只講「食指骨折」「第四掌骨骨折」沒講左右：先給未明示側別的碼，不替使用者選左手
-  if(!explicitPf&&!hasLeft&&!hasRight&&out.length&&/\b(left|right)\b/i.test(out[0][1].e.en)&&/finger|metacarpal/i.test(out[0][1].e.en)){
-    const base=out[0][1].e.c.slice(0,-1);
-    const sib=IDX.find(x=>x.e.c.length===base.length+1&&x.e.c.startsWith(base)&&!/\b(left|right)\b/i.test(x.e.en)&&/other (finger|metacarpal)|unspecified (index|middle|ring|little) finger/i.test(x.e.en));
-    if(sib) pin([sib.e.c]);
-  }
+  if(!explicitPf&&!hasLeft&&!hasRight) out=sidelessFirst(IDX,out);
   return out;
+}
+// 只講「食指骨折」「第四掌骨骨折」沒講左右：先給未明示側別的碼，不替使用者選左手
+function sidelessFirst(IDX,out){
+  if(!out.length) return out;
+  const {c,en}=out[0][1].e;
+  if(!/\b(left|right)\b/i.test(en)||!/finger|metacarpal/i.test(en)) return out;
+  const base=c.slice(0,-1), sib=IDX.find(x=>x.e.c.length===c.length&&x.e.c.startsWith(base)&&!/\b(left|right)\b/i.test(x.e.en)&&/other (finger|metacarpal)|unspecified (index|middle|ring|little) finger/i.test(x.e.en));
+  return sib?[[999,sib]].concat(out.filter(([s,it])=>it!==sib)):out;
 }
 function nailFirst(IDX,q,out){
   if(!out.length||!/甲受損|damage to nail/i.test(q)||/未伴|without/i.test(q)||!/without damage to nail/i.test(out[0][1].e.en)) return out;
