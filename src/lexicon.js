@@ -297,9 +297,9 @@ const TENDON_SITE = [
   [/股二頭|大腿後(側)?(肌|肌群)|膕(旁|繩|腱)肌|半[腱膜]肌|hamstring|biceps femoris|semi(tendin|membran)osus/i, "S76.3", "posterior group thigh"],
   [/股四頭|髕(骨)?(肌)?腱|髕(骨)?韌帶|quadriceps|patellar? (tendon|ligament)/i, "S76.1", "quadriceps"],
   [/內收(大|長|短)?肌|adductor/i, "S76.2", "adductor thigh"],
-  [/臀[大中小]?肌|((臀|髖)(?=.*(肌腱|tendon)))|glute(us|al)|\bhip (?=.*tendon)/i, "S76.0", "hip"],
+  [/臀[大中小]?肌|((臀|髖)(?=.*(肌腱|tendon)))|gluteus|gluteal (muscle|tendon)|\bhip (?=.*tendon)/i, "S76.0", "hip"],
   [/阿基里斯|跟腱|achilles/i, "S86.0", "Achilles"],
-  [/腓腸肌|比目魚肌|脛後肌|gastrocnemius|soleus|(tibialis posterior|posterior tibial)/i, "S86.1", "other posterior group lower leg level"],
+  [/腓腸肌|比目魚肌|脛後肌|gastrocnemius|soleus|tibialis posterior|posterior tibial(is)? tendon/i, "S86.1", "other posterior group lower leg level"],
   [/脛前肌|tibialis anterior|anterior tibial tendon/i, "S86.2", "anterior group lower leg level"],
   [/腓骨[長短]?肌|peroneal tendon|peroneus/i, "S86.3", "peroneal group lower leg level"],
   [/(?<!小腿)三頭肌|triceps/i, "S46.3", "triceps"],
@@ -313,7 +313,8 @@ const TENDON_SITE = [
   [/(前臂|肘).*肌腱|(forearm|elbow).*tendon/i, "S56.9", "unspecified forearm level"],
   [/上臂.*肌腱|upper arm.*tendon/i, "S46.9", "unspecified shoulder upper arm level"],
 ];
-const TENDON_ACUTE_RE = /^(?!.*(自發|非外傷|spontaneous|骨折|fracture|韌帶炎|肌腱炎|挫|瘀))/i;
+// 同時寫到血管、神經的照原句搜（posterior tibial artery、前臂肌腱合併尺神經損傷）
+const TENDON_ACUTE_RE = /^(?!.*(自發|非外傷|spontaneous|骨折|fracture|韌帶炎|肌腱炎|挫|瘀|動脈|靜脈|血管|神經|產傷|缺血|注射|arter|vein|venous|vessel|nerve|birth|ischem|canal))/i;
 const TENDON_SITE_RULES = TENDON_SITE.flatMap(([re,base,words])=>[
   [[TENDON_ACUTE_RE, re, /割傷|切割|裂傷|lacerat|\bcut\b/i], [base+"2"], "laceration muscle tendon "+words],
   [[TENDON_ACUTE_RE, re, /斷裂|斷掉|撕裂|破裂|拉傷|\btear\b|\btorn\b|ruptur|strain|\bpull/i], [base+"1"], "strain muscle tendon "+words],

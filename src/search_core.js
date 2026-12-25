@@ -250,15 +250,18 @@ function qhas(qtoks,w){ return qtoks.indexOf(w)>=0; }
 
 // IDF 字詞權重：罕見字(gastroenteritis)權重高、常用字(acute/unspecified/left)權重低
 // → 只命中常用字的碼會被過濾，大幅提升精確度。DF 只建一次。
-let _DF=null, _DFN=0;
-function ensureDF(IDX){
-  if(_DF) return;
-  _DF=new Map(); _DFN=IDX.length;
-  for(const item of IDX){
-    const uniq=new Set(item.toks);
-    for(const t of uniq) _DF.set(t,(_DF.get(t)||0)+1);
+let _DF=null, _DFN=0, _DFAt=0;
+// until：網頁剛開啟時分段算，時間到先停、下次接著算；算完回 true
+function ensureDF(IDX,until=Infinity){
+  if(!_DF) _DF=new Map();
+  if(IDX.length>_DFN) _DFN=IDX.length;   // 索引還在增加時，之後接著算，不停在一半
+  for(;_DFAt<_DFN;_DFAt++){
+    if(_DFAt%500===499&&until!==Infinity&&performance.now()>until){ _DFAt++; countDF(IDX[_DFAt-1]); return false; }
+    countDF(IDX[_DFAt]);
   }
+  return true;
 }
+function countDF(item){ for(const t of new Set(item.toks)) _DF.set(t,(_DF.get(t)||0)+1); }
 // 上限 5.5：避免單一罕見字/typo 壟斷總權重，害「未命中該字」整筆被濾掉
 function idf(tok){ return Math.min(5.5, Math.log(1 + _DFN/((_DF.get(tok)||0)+1))); }
 
@@ -808,5 +811,5 @@ function nailFirst(IDX,q,out){
   const en=out[0][1].e.en.replace("without damage to nail","with damage to nail"), nail=IDX.find(x=>x.e.en===en);
   return nail?[[999,nail]].concat(out.filter(([s,it])=>it!==nail)):out;
 }
-if(typeof module!=="undefined")module.exports={SEV_ORDER,SYN,canonicalText,hasCJK,norm,levLE,indexEntry,scoreEntry,
+if(typeof module!=="undefined")module.exports={SEV_ORDER,SYN,ensureDF,canonicalText,hasCJK,norm,levLE,indexEntry,scoreEntry,
   buildCode,whyHit,needMore,analyzeQuery,encounterChoice,searchCore,isCodeQuery,narrowPrefixes,suggestDx,COMMON_DX};

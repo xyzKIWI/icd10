@@ -17,8 +17,8 @@ from restore_build import restore_from_index
 ROOT = Path(__file__).resolve().parent.parent
 DATA = ROOT / "build" / "icd_data.json"
 DESIGN = ROOT / "design"
-FRONT = DESIGN / "chart_front_final.png"
-BACK = DESIGN / "chart_back_final.png"
+FRONT = DESIGN / "chart_front_web.webp"   # 由 chart_front_final.png 轉成（cwebp -q 94 -m 6）
+BACK = DESIGN / "chart_back_web.webp"
 
 
 def ensure_inputs() -> None:
@@ -33,7 +33,7 @@ def ensure_inputs() -> None:
 
 
 def image_data_url(path: Path) -> str:
-    return "data:image/png;base64," + base64.b64encode(path.read_bytes()).decode("ascii")
+    return "data:image/webp;base64," + base64.b64encode(path.read_bytes()).decode("ascii")
 
 
 def javascript_safe_json(raw: str) -> str:

@@ -18,15 +18,15 @@ ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_INDEX = ROOT / "index.html"
 DEFAULT_DATA = ROOT / "build" / "icd_data.json"
 DEFAULT_DESIGN = ROOT / "design"
-PNG_NAMES = ("chart_front_final.png", "chart_back_final.png")
-_DATA_MARKER = re.compile(r"\bconst\s+DB\s*=\s*")
+IMAGE_NAMES = ("chart_front_web.webp", "chart_back_web.webp")
+_DATA_MARKER = re.compile(r'<script type="application/json" id="icdData">')
 
 
 def extract_embedded_db(index_path: Path) -> tuple[dict[str, object], str]:
     html = index_path.read_text(encoding="utf-8")
     marker = _DATA_MARKER.search(html)
     if not marker:
-        raise ValueError(f"{index_path} 找不到 'const DB =' 內嵌資料")
+        raise ValueError(f"{index_path} 找不到 id=\"icdData\" 內嵌資料")
     decoder = json.JSONDecoder()
     value, consumed = decoder.raw_decode(html[marker.end():])
     if not isinstance(value, dict) or not isinstance(value.get("entries"), list):
@@ -35,23 +35,23 @@ def extract_embedded_db(index_path: Path) -> tuple[dict[str, object], str]:
     return value, raw
 
 
-def extract_embedded_pngs(index_path: Path) -> list[bytes]:
+def extract_embedded_images(index_path: Path) -> list[bytes]:
     html = index_path.read_text(encoding="utf-8")
     encoded: list[str] = []
     for label in ("Body front", "Body back"):
         match = re.search(
             rf'<svg\b[^>]*aria-label=["\']{re.escape(label)}["\'][^>]*>'
-            rf'.*?<image\b[^>]*href=["\']data:image/png;base64,'
+            rf'.*?<image\b[^>]*href=["\']data:image/webp;base64,'
             rf'([A-Za-z0-9+/=]+)["\']',
             html,
             flags=re.S,
         )
         if not match:
-            raise ValueError(f"{index_path} 找不到 {label} 的內嵌 PNG")
+            raise ValueError(f"{index_path} 找不到 {label} 的內嵌圖片")
         encoded.append(match.group(1))
     images = [base64.b64decode(value, validate=True) for value in encoded]
-    if any(not image.startswith(b"\x89PNG\r\n\x1a\n") for image in images):
-        raise ValueError("index.html 內嵌圖片不是有效 PNG")
+    if any(image[:4] != b"RIFF" or image[8:12] != b"WEBP" for image in images):
+        raise ValueError("index.html 內嵌圖片不是有效 WebP")
     return images
 
 
@@ -86,10 +86,10 @@ def restore_from_index(
     else:
         results.append((data_path, "保留"))
 
-    image_paths = [design_dir / name for name in PNG_NAMES]
+    image_paths = [design_dir / name for name in IMAGE_NAMES]
     missing_images = [path for path in image_paths if force or not path.is_file()]
     if missing_images:
-        images = extract_embedded_pngs(index_path)
+        images = extract_embedded_images(index_path)
         for path, image in zip(image_paths, images):
             if force or not path.is_file():
                 _write_bytes_atomic(path, image)

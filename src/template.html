@@ -395,7 +395,7 @@
     <div class="refine-title"><b>再細分</b> · 不選也可以</div>
     <div class="seg" id="filterSeg"></div>
   </div>
-  <div id="out"><div class="empty">輸入診斷關鍵字開始查詢<br>外傷碼請確認照護階段</div></div>
+  <div id="out"><div class="empty">資料載入中，可以先打字</div></div>
 </main>
 <div class="disclaimer">
   ⚠️ <b>免責與使用說明</b>：本工具供醫療專業人員查詢候選碼，<b>非官方編碼系統</b>。採台灣健保使用的 2023 ICD-10-CM，最終編碼仍須核對官方索引、類目表及編碼規則。查詢在本機處理，回饋草稿不自動上傳或永久儲存；開啟 Google 表單後由使用者確認送出。網站託管服務可能記錄連線與頁面效能資料；請勿輸入病人個資。
@@ -408,8 +408,10 @@
   <button class="basket-clear" onclick="clearBasket()">清除</button>
 </div></div>
 
+<script type="application/json" id="icdData">/*DATA*/</script>
 <script>
-const DB = /*DATA*/;
+// 資料當文字讀進來再 JSON.parse，比直接寫成 JS 物件快得多
+const icdData=document.getElementById("icdData"), DB=JSON.parse(icdData.textContent); icdData.remove();
 const SEVENTH = DB.seventh;
 /*CORE*/
 function seventhLabel(e,ch){
@@ -428,14 +430,31 @@ async function copyText(text){
   }catch(e){status("無法存取剪貼簿，請選取顯示的內容手動複製。");return false;}
 }
 
-let IDX=[];
-function buildIndex(){
-  IDX = DB.entries.map(e=>indexEntry(e,e.k));
+let IDX=[], indexReady=false;
+// 索引分段建，每段約 20 ms，中間讓出來給打字和畫面；提早點擊或搜尋就由 finishIndex 一次補完
+function buildIndex(until){
+  const all=DB.entries;
+  while(IDX.length<all.length){
+    for(const e of all.slice(IDX.length,IDX.length+200)) IDX.push(indexEntry(e,e.k));
+    if(performance.now()>until) return false;
+  }
+  return ensureDF(IDX,until);
+}
+function finishIndex(){ if(!indexReady&&buildIndex(Infinity)) onIndexReady(); }
+function onIndexReady(){
+  indexReady=true;
+  search(qel.value);         // 載入期間打的字，這時補搜尋
+  setTimeout(markZones,0);   // 小人圖標示要掃全部碼，跟搜尋分開做
+}
+function indexStep(){
+  if(indexReady) return;
+  if(buildIndex(performance.now()+20)) onIndexReady(); else setTimeout(indexStep,0);
 }
 
 let SCOPE="all";
 let ACTIVE_PREFIXES=null;
 function search(q){
+  finishIndex();   // 任何入口（含鍵盤選建議）都不可拿建到一半的索引去搜
   const out=document.getElementById("out");
   status("");
   const scoped = ACTIVE_PREFIXES && ACTIVE_PREFIXES.length;
@@ -608,10 +627,8 @@ document.getElementById("fbClearAll").onclick=()=>{
 document.getElementById("meta").textContent=DB.version.split("(")[0];
 const PAGE_UPDATED="/*PAGE_UPDATED*/";   // build_html.py 自動填：網頁內容有變才換成當天
 document.getElementById("ver").textContent="網頁更新 "+PAGE_UPDATED+"｜"+DB.version+"｜共 "+DB.entries.length+" 診斷條目（全章節）｜離線單檔";
-buildIndex();
-document.getElementById("out").innerHTML='<div class="empty">輸入診斷關鍵字開始查詢</div>'+recentHtml();
 const qel=document.getElementById("q");
-let t;qel.addEventListener("input",()=>{clearTimeout(t);t=setTimeout(()=>search(qel.value),60);});
+let t;qel.addEventListener("input",()=>{clearTimeout(t);t=setTimeout(()=>{if(indexReady)search(qel.value);},60);});
 let autoScoped=false;   // 外傷分頁是小人圖自動切的（非手動點分頁）；打字查新主題時自動退回「全部」
 function markScope(s){
   document.querySelectorAll(".scope button").forEach(x=>{x.classList.remove("on");x.setAttribute("aria-pressed","false");});
@@ -1414,12 +1431,14 @@ document.querySelectorAll(".zone").forEach(z=>{
   z.setAttribute("aria-label",(SIDE_LABEL[z.dataset.side]||"")+(PART_LABEL[z.dataset.part]||z.dataset.part));
   z.addEventListener("keydown",event=>{if(event.key==="Enter"||event.key===" "){event.preventDefault();z.dispatchEvent(new MouseEvent("click",{bubbles:true}));}});
 });
-markZones();
 const traumaTitle=document.getElementById("traumaTitle");
 traumaTitle.setAttribute("role","button");traumaTitle.setAttribute("tabindex","0");
 traumaTitle.addEventListener("keydown",event=>{if(event.key==="Enter"||event.key===" "){event.preventDefault();setTraumaVisible(false);openTraumaBtn.focus();}});
 setTraumaVisible(true);
 qel.focus();
+document.addEventListener("click",finishIndex,true);
+if(qel.value) qel.dispatchEvent(new Event("input",{bubbles:true}));   // 頁面載完前就打了字
+indexStep();
 </script>
 </body>
 </html>

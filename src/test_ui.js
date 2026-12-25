@@ -23,7 +23,7 @@ function setup(){
   const nodes={out:{innerHTML:''},status:{textContent:''},code0:{dataset:{code:''}}};
   const context=vm.createContext({...core,DB:{entries:[]},SEVENTH:{A:'初期照護',D:'後續照護',S:'後遺症'},
     noDot:true,navigator:{},document:{getElementById:id=>nodes[id]},setTimeout,clearTimeout});
-  vm.runInContext(ui,context);
+  vm.runInContext(ui+'\nindexReady=true;',context);   // 模擬已載入完成的頁面
   return {context,nodes};
 }
 const entry={c:'S50.12',en:'Contusion of left forearm',zh:'左前臂挫傷',s7:'ADS',k:'inj'};
@@ -270,4 +270,41 @@ test('bilateral fracture chips do not duplicate or mislabel unsided codes',()=>{
   assert.doesNotMatch(html,/(右側|左側) 胸骨/);
   assert.match(html,/右側 肋骨/);
   assert.match(html,/左側 肋骨/);
+});
+// 2026-12-26 開啟速度：索引分段建、載入期間先打的字要補搜尋
+test('chunked start-up index equals a full build and searches text typed while loading',()=>{
+  const calls=[]; let now=0;
+  const context=vm.createContext({...core,DB:{entries:data.entries},SEVENTH:{},document:{getElementById:()=>({})},
+    performance:{now:()=>now+=5},setTimeout:fn=>calls.push(fn),clearTimeout});
+  vm.runInContext(ui+'\nvar qel={value:"app"},seen=[],marked=0;function markZones(){marked++;}search=q=>seen.push(q);globalThis.__idx=()=>IDX;',context);
+  vm.runInContext('indexStep()',context);
+  assert.equal(vm.runInContext('indexReady',context),false,'應該分段，不是一次建完');
+  let steps=0; while(calls.length){calls.shift()();steps++;}
+  assert.ok(steps>5);
+  assert.equal(vm.runInContext('JSON.stringify([indexReady,seen,marked])',context),'[true,["app"],1]');
+  assert.equal(JSON.stringify(context.__idx()),JSON.stringify(INDEX));
+});
+test('a click before the index is ready finishes it at once, only once',()=>{
+  const calls=[];
+  const context=vm.createContext({...core,DB:{entries:data.entries.slice(0,900)},SEVENTH:{},document:{getElementById:()=>({})},
+    performance:{now:()=>0},setTimeout:fn=>calls.push(fn),clearTimeout});
+  vm.runInContext(ui+'\nvar qel={value:""},seen=0;function markZones(){}search=()=>seen++;finishIndex();finishIndex();indexStep();',context);
+  assert.equal(vm.runInContext('JSON.stringify([indexReady,IDX.length,seen])',context),'[true,900,1]');
+});
+test('a search fired mid-build (keyboard suggestion) uses the full index and full word counts',()=>{
+  const fresh=()=>{   // 詞頻是模組內的狀態，各用一份新的
+    const m={exports:{}}, box=vm.createContext({module:m,require:p=>require(p),console,performance:{now:()=>0},...lexicon,...core});
+    vm.runInContext(fs.readFileSync(path.join(__dirname,'search_core.js'),'utf8')+'\nmodule.exports.__df=()=>[_DFN,_DFAt,_DF.size];',box);
+    return m.exports;
+  };
+  const whole=fresh(); whole.ensureDF(INDEX);
+  const part=fresh(), growing=INDEX.slice(0,20000);
+  part.ensureDF(growing); for(const it of INDEX.slice(20000)) growing.push(it);
+  part.ensureDF(growing);
+  assert.deepEqual([...part.__df()],[...whole.__df()]);
+  const seen=[], context=vm.createContext({...core,searchCore:IDX=>(seen.push(IDX.length),[]),DB:{entries:data.entries.slice(0,1500)},SEVENTH:{},
+    document:{getElementById:()=>({})},performance:{now:()=>1},setTimeout:()=>{},clearTimeout});
+  vm.runInContext(ui+'\nvar qel={value:"app"};function markZones(){}buildIndex(0);globalThis.__at=IDX.length;search("app");',context);
+  assert.ok(context.__at<1500,'前提：索引只建了一部分');
+  assert.ok(seen.length&&seen.every(n=>n===1500),`搜尋時索引只有 ${seen} 筆`);
 });

@@ -55,7 +55,7 @@ node --test src/test_ui.js
 python src/build_html.py
 ```
 
-`restore_build.py` 從已版控的 `index.html` 還原內嵌 `build/icd_data.json` 與缺少的兩張 PNG。預設只補缺檔、不覆寫現有資料；只有明確需要重置建置輸入時才使用 `--force`。
+`restore_build.py` 從已版控的 `index.html` 還原內嵌 `build/icd_data.json` 與缺少的兩張小人圖 WebP。預設只補缺檔、不覆寫現有資料；只有明確需要重置建置輸入時才使用 `--force`。
 
 `build_html.py` 若發現建置輸入缺少，也會先執行同樣的非覆寫還原。輸出為 `dist/icd_ed.html`，不會自行覆寫已版控的 `index.html`。
 
