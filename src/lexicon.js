@@ -283,6 +283,7 @@ const TRAUMA_LAY = [
   [/(鼠蹊|腹股溝)部?(?=.*(挫|擦|裂傷|刺傷|穿刺|瘀))/g, "腹壁"],   // 官方索引 groin → see abdomen, wall
   [/腋下(?=.*(挫|擦|裂傷|刺|咬|叮|瘀))/g, "上臂"],          // 官方索引 axilla → see upper arm
   [/肋骨(?=.*(挫|瘀))/g, "胸部"],
+  [/股[二四]頭肌(?=.*(挫|瘀))/g, "大腿"],                     // 官方索引 Contusion, quadriceps femoris → thigh
   [/臉頰(?=.*(擦|挫|瘀))/g, "臉部"],
 ];
 // [條件(全部命中), 碼段, 英文碼名用字, 碼名必含(可省)]
@@ -291,6 +292,33 @@ const ROTATOR_RE = /旋轉(肌|環帶|袖)|rotator cuff|棘[上下]肌|肩胛下
 const ROTATOR_TRAUMA_RE = new RegExp(TRAUMATIC_RE.source+"|車禍|跌倒|摔|撞|墜落|跌落","i");
 const BICEPS_TENDON_RE = /^(?!.*(自發|非外傷|spontaneous|股二頭|femoris)).*(二頭肌.*(腱|斷)|biceps)/i;
 const SHOULDER_TENDON_RE = /^(?!.*(自發|非外傷|spontaneous)).*(肩(?!胛).*肌腱|肌腱.*肩(?!胛)|shoulder.*tendon|tendon.*shoulder)/i;
+// 官方索引 Injury, muscle（tendon）各部位：斷裂／拉傷＝Strain（第 5 碼 1）、割傷＝2、只寫損傷＝0；寫明自發性才走 M66
+const TENDON_SITE = [
+  [/股二頭|大腿後(側)?(肌|肌群)|膕(旁|繩|腱)肌|半[腱膜]肌|hamstring|biceps femoris|semi(tendin|membran)osus/i, "S76.3", "posterior group thigh"],
+  [/股四頭|髕(骨)?(肌)?腱|髕(骨)?韌帶|quadriceps|patellar? (tendon|ligament)/i, "S76.1", "quadriceps"],
+  [/內收(大|長|短)?肌|adductor/i, "S76.2", "adductor thigh"],
+  [/臀[大中小]?肌|((臀|髖)(?=.*(肌腱|tendon)))|glute(us|al)|\bhip (?=.*tendon)/i, "S76.0", "hip"],
+  [/阿基里斯|跟腱|achilles/i, "S86.0", "Achilles"],
+  [/腓腸肌|比目魚肌|脛後肌|gastrocnemius|soleus|(tibialis posterior|posterior tibial)/i, "S86.1", "other posterior group lower leg level"],
+  [/脛前肌|tibialis anterior|anterior tibial tendon/i, "S86.2", "anterior group lower leg level"],
+  [/腓骨[長短]?肌|peroneal tendon|peroneus/i, "S86.3", "peroneal group lower leg level"],
+  [/(?<!小腿)三頭肌|triceps/i, "S46.3", "triceps"],
+  [/(腳|足|趾|踝).*伸(趾)?肌腱/, "S96.1", "long extensor toe ankle foot level"],
+  [/(腳|足|趾|踝).*屈(趾)?肌腱/, "S96.0", "long flexor toe ankle foot level"],
+  [/前臂.*伸(指)?肌腱/, "S56.5", "other extensor forearm level"],
+  [/前臂.*屈(指)?肌腱/, "S56.2", "other flexor forearm level"],
+  [/大腿.*肌腱|thigh.*tendon/i, "S76.9", "unspecified thigh level"],
+  [/(小腿|膝).*肌腱|(lower leg|knee).*tendon/i, "S86.9", "unspecified lower leg level"],
+  [/(腳|足|趾|踝).*肌腱|(foot|ankle|toe).*tendon/i, "S96.9", "unspecified ankle foot level"],
+  [/(前臂|肘).*肌腱|(forearm|elbow).*tendon/i, "S56.9", "unspecified forearm level"],
+  [/上臂.*肌腱|upper arm.*tendon/i, "S46.9", "unspecified shoulder upper arm level"],
+];
+const TENDON_ACUTE_RE = /^(?!.*(自發|非外傷|spontaneous|骨折|fracture|韌帶炎|肌腱炎|挫|瘀))/i;
+const TENDON_SITE_RULES = TENDON_SITE.flatMap(([re,base,words])=>[
+  [[TENDON_ACUTE_RE, re, /割傷|切割|裂傷|lacerat|\bcut\b/i], [base+"2"], "laceration muscle tendon "+words],
+  [[TENDON_ACUTE_RE, re, /斷裂|斷掉|撕裂|破裂|拉傷|\btear\b|\btorn\b|ruptur|strain|\bpull/i], [base+"1"], "strain muscle tendon "+words],
+  [[TENDON_ACUTE_RE, re, /損傷|受傷|injur/i], [base+"0"], "unspecified injury muscle tendon "+words],
+]);
 const RING_STUCK_RE = /戒指.*(卡|拔不|太緊|取不|脫不|勒)|(卡|勒).*戒指|\bring (is )?stuck\b|\bstuck ring\b/i;
 const TRAUMA_RULES = [
   // 官方索引 Constriction, external, finger S60.44-、thumb S60.34-
@@ -308,9 +336,15 @@ const TRAUMA_RULES = [
   [[BICEPS_TENDON_RE, /割傷|切割|裂傷|lacerat/i], ["S46.22"], "laceration muscle tendon other parts biceps"],
   [[BICEPS_TENDON_RE, TENDON_CUT_RE, /長頭|long head/i], ["S46.11","S46.10"], "strain muscle tendon long head biceps"],
   [[BICEPS_TENDON_RE, TENDON_CUT_RE], ["S46.21","S46.20"], "strain muscle tendon other parts biceps"],
+  [[/^(?!.*(股二頭|femoris)).*(二頭肌|biceps)/i, /拉傷|strain/i, /長頭|long head/i], ["S46.11"], "strain muscle tendon long head biceps"],
+  [[/^(?!.*(股二頭|femoris)).*(二頭肌|biceps)/i, /拉傷|strain/i], ["S46.21"], "strain muscle tendon other parts biceps"],
   [[SHOULDER_TENDON_RE, /割傷|切割|裂傷|lacerat/i], ["S46.92"], "laceration unspecified muscle tendon shoulder upper arm level"],
   [[SHOULDER_TENDON_RE, ROTATOR_TEAR_RE], ["S46.91"], "strain unspecified muscle tendon shoulder upper arm level"],
   [[SHOULDER_TENDON_RE, TENDON_CUT_RE], ["S46.90"], "unspecified injury unspecified muscle tendon shoulder upper arm level"],
+  ...TENDON_SITE_RULES,
+  [[/阿基里斯|跟腱|achilles/i, /腱炎|tend[io]nitis/i], ["M76.6"], "achilles tendinitis"],
+  // 股二頭肌在大腿，不是肩部二頭肌；官方索引 Enthesopathy, lower limb, specified type NEC
+  [[/股二頭|膕(旁|繩|腱)肌|hamstring|biceps femoris/i, /肌?腱炎|tend[io]nitis/i], ["M76.89"], "other specified enthesopathies lower limb excluding foot"],
   // 官方索引 Bite, snake → Venom；講明無毒才走 W59.1
   [[/^(?!.*(無毒|沒毒|沒有毒)).*眼鏡蛇/, STING_RE], ["T63.04"], "toxic effect cobra venom accidental"],
   [[/^(?!.*(無毒|沒毒|沒有毒)).*(雨傘節|百步蛇|龜殼花|赤尾[鮐青]|青竹絲|鎖鏈蛇|鎖鍊蛇)/, STING_RE], ["T63.08"], "toxic effect venom other African Asian snake accidental"],
@@ -346,7 +380,6 @@ const TRAUMA_RULES = [
   [[/(?<!後)前十字韌帶|\bacl\b/i, KNEE_LIG_RE], ["S83.51"], "sprain anterior cruciate ligament knee"],
   [[/後十字韌帶|\bpcl\b/i, KNEE_LIG_RE], ["S83.52"], "sprain posterior cruciate ligament knee"],
   [[/橈神經|radial nerve/i, NERVE_INJ_RE], ["S44.2","S54.2","S64.2"], "injury radial nerve"],
-  [[/大腿後(側)?(肌|肌群)|膕旁肌|hamstring/i, /拉傷|撕裂|斷裂|損傷|strain|tear|ruptur|injur|pull/i], ["S76.3"], "strain muscle posterior group thigh"],
   [[/大腿/, /拉傷/], ["S76"], "strain unspecified muscle thigh", /strain/i],
   [[/小腿/, /拉傷/], ["S86"], "strain unspecified muscle lower leg", /strain/i],
   [[/肩/, /拉傷/], ["S46"], "strain unspecified muscle shoulder upper arm", /strain/i],
