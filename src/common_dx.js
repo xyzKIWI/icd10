@@ -406,6 +406,7 @@ S32.009,S22.009,S12.9|spine fracture|脊椎骨折|vertebral fracture
 S72.001/S72.002/S72.009|hip fracture|髖部骨折|髖關節骨折
 S72.001/S72.002/S72.009|femoral neck fracture|股骨頸骨折|
 S93.401/S93.402/S93.409|ankle sprain|踝關節扭傷|腳踝扭傷;腳踝扭到;踝扭傷
+S93.431/S93.432/S93.439|high ankle sprain|高位踝扭傷|high ankle injury;syndesmosis sprain;高位腳踝扭傷
 S43.004/S43.005/S43.006|shoulder dislocation|肩關節脫臼|肩膀脫臼;肩脫臼
 S53.031/S53.032/S53.033|nursemaid elbow|牽拉肘|nursemaid's elbow;保母肘;pulled elbow
 *S68.119,S68.619|finger amputation|手指斷裂|手指切斷;斷指;手指截斷
@@ -539,6 +540,8 @@ S52.541/S52.542/S52.549|Smith fracture|Smith 骨折|smith's fracture
 S52.561/S52.562/S52.569|Barton fracture|Barton 骨折|barton's fracture
 S63.501/S63.502/S63.509|wrist sprain|手腕扭傷|手腕扭到;腕部扭傷
 S61.511/S61.512/S61.519|wrist laceration|手腕撕裂傷|手腕割傷;割腕傷口
+S63.591/S63.592/S63.599|TFCC tear|三角纖維軟骨撕裂|TFCC injury;TFCC撕裂;TFCC損傷;三角纖維軟骨損傷
+S63.641/S63.642/S63.649|gamekeeper thumb|拇指尺側副韌帶損傷|gamekeeper's thumb;skier's thumb;skier thumb;拇指尺側韌帶損傷
 S63.91/S63.92/S63.90|hand sprain|手部扭傷|手扭到;手扭傷
 S62.001/S62.002/S62.009,S92.251/S92.252/S92.253|scaphoid fracture|舟狀骨骨折|手舟狀骨骨折
 S63.094/S63.095/S63.096|lunate dislocation|月狀骨脫臼|月狀骨脫位;perilunate dislocation

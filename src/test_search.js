@@ -443,6 +443,11 @@ function traumaTop1Guard(){
     ["足部韌帶斷裂","S93.609"],["腳趾韌帶撕裂","S93.509"],["右手腕韌帶斷裂","S63.301"],["手腕韌帶拉傷","S63.509"],["左食指韌帶斷裂","S63.401"],["手指韌帶撕裂","S63.619"],["左手拇指韌帶斷裂","S63.602"],
     ["手肘韌帶斷裂","S53.409"],["右肘內側副韌帶斷裂","S53.31"],["左肘外側韌帶拉傷","S53.432"],["肩膀韌帶斷裂","S43.409"],["右肩鎖韌帶斷裂","S43.51"],["髖部韌帶損傷","S73.109"],["頸椎韌帶撕裂","S13.4"],["腰椎韌帶拉傷","S33.5"],["骨盆韌帶斷裂","S33.8"],
     ["韌帶斷裂","T14.8"],["ligament rupture","T14.8"],["右膝陳舊性韌帶斷裂","M23.601"],["右膝陳舊性前十字韌帶斷裂","M23.611"],["舊的腳踝韌帶斷裂","M24.273"],
+    // 2026-12-26 Kiwi 定案：TFCC、gamekeeper thumb、high ankle sprain
+    ["TFCC tear","S63.599"],["right TFCC tear","S63.591"],["left wrist TFCC tear","S63.592"],["左手腕TFCC撕裂","S63.592"],["右手三角纖維軟骨撕裂","S63.591"],["三角纖維軟骨斷裂","S63.599"],["triangular fibrocartilage complex injury left","S63.592"],
+    ["gamekeeper thumb","S63.649"],["gamekeepers thumb left","S63.642"],["skier’s thumb","S63.649"],["skier's thumb right","S63.641"],["右拇指尺側副韌帶斷裂","S63.641"],["thumb UCL tear","S63.649"],["拇指韌帶斷裂","S63.60"],["UCL tear elbow","S53.44"],
+    ["high ankle sprain","S93.439"],["high ankle sprain left","S93.432"],["right high-ankle sprain","S93.431"],["右側高位踝關節扭傷","S93.431"],["右腳踝三角韌帶扭傷","S93.421"],["右腳踝韌帶扭傷","S93.401"],
+    ["ankle sprain","S93.40"],["thumb sprain","S63.60"],["thumb dislocation","S63.10"],["wrist sprain","S63.50"],["meniscus tear","S83.20"],["high ankle fracture","S82"],["distal radius fracture with TFCC tear","S52.5"],
     // 韌帶規則不可搶走：髕韌帶、骨折、脫臼、神經、產傷、婦科韌帶
     ["髕韌帶斷裂","S76.119"],["腳踝骨折合併韌帶斷裂","S82"],["膝脫臼韌帶斷裂","S83.106"],["腳踝脫臼韌帶斷裂","S93.06"],["產後骨盆韌帶損傷","O71.6"],["broad ligament laceration","N83.8"],
     ["前十字韌帶斷裂","S83.51"],["ACL tear right","S83.511"],["後十字韌帶斷裂","S83.52"],["右橈神經損傷","S54.21"],["橈骨頭半脫位","S53.03"],

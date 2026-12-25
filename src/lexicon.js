@@ -270,7 +270,7 @@ const TRAUMA_LAY = [
   [/^(?:(?:機車|汽車|腳踏車|自行車|騎車)?(?:車禍|跌倒|摔倒|自摔)|高處墜落|墜落)後?[\s,，]*(?=(?:sdh|sah|edh|ich)\b|硬腦?膜|蜘?蛛|(?:大|小)?腦(?:內|實質)?出血)/i, "外傷性"],
   [/外傷性\s*(sdh|sah|edh|ich)\b/gi, (m,x)=>({sdh:"外傷性硬膜下出血",sah:"外傷性蜘蛛膜下出血",edh:"外傷性硬膜外出血",ich:"外傷性腦出血"})[x.toLowerCase()]],
   [/\bt(sdh|sah|ich)\b/gi, "traumatic $1"],
-  [/骨(?:骨裂|斷裂|斷掉|斷了|裂開|裂掉|裂)(?!露|傷|畸)/g, "骨骨折"],
+  [/(?<!三角(?:纖維)?軟)骨(?:骨裂|斷裂|斷掉|斷了|裂開|裂掉|裂)(?!露|傷|畸)/g, "骨骨折"],
   [/(?:腳跟|腳後跟|後腳跟)骨?(?=骨折)/g, "跟骨"],
   [/膝蓋骨/g, "髕骨"],
   [/後腦杓/g, "後腦勺"],
@@ -333,7 +333,7 @@ const LIGAMENT_SITE = [
   [/距腓|talofibular|\batfl\b/i, "S93.49", "other ligament ankle", "", "", "M24.27"],
   [/跟腓|calcaneofibular|\bcfl\b/i, "S93.41", "calcaneofibular ligament ankle", "", "", "M24.27"],
   [/三角韌帶|deltoid ligament/i, "S93.42", "deltoid ligament ankle", "", "", "M24.27"],
-  [/^(?!.*(上脛腓|近端|superior|proximal)).*(脛腓|tibiofibular|syndesmo)/i, "S93.43", "tibiofibular ligament ankle", "", "", "M24.27"],
+  [/^(?!.*(上脛腓|近端|superior|proximal)).*(脛腓|tibiofibular|syndesmo|high[- ]ankle|高位?[腳足]?踝)/i, "S93.43", "tibiofibular ligament ankle", "", "", "M24.27"],
   [/踝|ankle/i, "S93.40", "unspecified ligament ankle", "", "", "M24.27"],
   [/趾|\btoes?\b/i, "S93.50", "unspecified toe", "", "", "M24.27"],
   [/lisfranc|蹠跗|跗蹠|tarsometatarsal/i, "S93.62", "tarsometatarsal ligament foot", "", "", "M24.27"],
@@ -341,7 +341,10 @@ const LIGAMENT_SITE = [
   [/^(?=.*(肘|elbow)).*(外側|橈側|\blateral|\bradial)/i, "S53.43", "radial collateral ligament elbow", "S53.2", "radial collateral ligament", "M24.22"],
   [/^(?=.*(肘|elbow)).*(內側|尺側|\bmedial|\bulnar|\bucl\b)/i, "S53.44", "ulnar collateral ligament elbow", "S53.3", "ulnar collateral ligament", "M24.22"],
   [/肘|elbow/i, "S53.40", "unspecified elbow", "", "", "M24.22"],
+  // TFCC 官方索引沒有列；Kiwi 2026-12-26 定案用「腕部其他特定扭傷」
+  [/\btfcc\b|triangular fibro-?cartilage|三角(纖維)?軟骨/i, "S63.59", "other specified wrist", "", "", ""],
   [/腕|wrist/i, "S63.50", "unspecified wrist", "S63.30", "unspecified ligament wrist", "M24.23"],
+  [/^(?=.*(拇指|thumb)).*(尺側|\bulnar|\bucl\b)/i, "S63.64", "metacarpophalangeal joint thumb", "", "", "M24.24"],
   [/拇指|thumb/i, "S63.60", "unspecified thumb", "", "", "M24.24"],
   [/指|finger/i, "S63.61", "FINGER", "S63.40", "unspecified ligament FINGER", "M24.24"],
   [/手(?!臂)|\bhand\b/i, "S63.9", "unspecified part wrist hand", "", "", "M24.24"],
@@ -358,7 +361,7 @@ const LIGAMENT_SITE = [
   [/骨盆|pelvi[cs]/i, "S33.8", "other parts lumbar spine pelvis", "", "", ""],
   [/下巴|下[頷顎]|顳顎|\bjaw\b|temporomandibular/i, "S03.4", "jaw", "", "", ""],
 ];
-const LIGAMENT_RE = /^(?=.*(韌帶|ligament|syndesmo|\b(atfl|cfl)\b))(?!.*(自發|非外傷|spontaneous|骨折|fracture|脫臼|disloc|動脈|靜脈|血管|神經|arter|vein|venous|vessel|nerve|產|子宮|闊韌帶|圓韌帶|\b(broad|round) ligament|uter|obstet|deliver|partum))/i;
+const LIGAMENT_RE = /^(?=.*(韌帶|ligament|syndesmo|\b(atfl|cfl|ucl|tfcc)\b|triangular fibro-?cartilage|三角(纖維)?軟骨|high[- ]ankle (sprain|strain|injur)|高位?[腳足]?踝(關節|部)?(扭|拉傷|損傷|受傷)))(?!.*(自發|退化|degenerat|非外傷|spontaneous|骨折|fracture|脫臼|disloc|動脈|靜脈|血管|神經|arter|vein|venous|vessel|nerve|產|子宮|闊韌帶|圓韌帶|\b(broad|round) ligament|uter|obstet|deliver|partum))/i;
 const LIGAMENT_OLD_RE = /陳舊|舊|慢性|\bold\b|chronic/i;
 const LIGAMENT_CUT_RE = /斷|破裂|完全撕裂|ruptur|complete tear/i;
 const LIGAMENT_INJ_RE = /斷|裂|割|切(傷|斷|到)|拉傷|扭|損傷|受傷|\btear\b|\btorn\b|ruptur|sprain|strain|injur|lacerat|\bcut\b/i;
@@ -368,6 +371,8 @@ const LIGAMENT_SITE_RULES = LIGAMENT_SITE.flatMap(([re,sprain,sprainWords,ruptur
   rupture&&[[LIGAMENT_RE, re, LIGAMENT_CUT_RE], [rupture,sprain], "traumatic rupture "+ruptureWords],
   [[LIGAMENT_RE, re, LIGAMENT_INJ_RE], [sprain,rupture].filter(Boolean), "sprain "+sprainWords],
 ].filter(Boolean));
+// gamekeeper／skier thumb＝拇指掌指關節尺側副韌帶扭傷；官方索引沒有列，Kiwi 2026-12-26 定案用 S63.64-
+const GAMEKEEPER_RE = /^(?=.*((gamekeeper|skier)['’]?s?['’]? thumb|(滑雪者?|獵場看守人)的?拇指))(?!.*(骨折|fracture|脫臼|disloc))/i;
 const RING_STUCK_RE = /戒指.*(卡|拔不|太緊|取不|脫不|勒)|(卡|勒).*戒指|\bring (is )?stuck\b|\bstuck ring\b/i;
 const TRAUMA_RULES = [
   // 官方索引 Constriction, external, finger S60.44-、thumb S60.34-
@@ -402,7 +407,6 @@ const TRAUMA_RULES = [
   [[/多處外傷|多重外傷|多重創傷|多發性(外傷|創傷)|multiple (trauma|injur)|polytrauma/i], ["T07"], "multiple injuries"],
   [[/角膜/, /擦傷|刮傷|磨損|破皮|破損/], ["S05.0"], "corneal abrasion"],
   [[/^(?!.*(拇|食|中|無名|小)指).*(手指|指頭|斷指)/, /截斷|截肢|離斷|斷指/], ["S68.1","S68.6"], "complete metacarpophalangeal amputation FINGER"],
-  [[/踝/, /扭傷/], ["S93.4"], "sprain unspecified ligament ankle"],
   [[/尾椎|尾骨/, /骨折/], ["S32.2"], "fracture coccyx"],
   [[/小腿/, /骨折/], ["S82.9","S82.2","S82.4"], "unspecified fracture lower leg"],
   [[/薦椎|薦骨|骶骨/, /骨折/], ["S32.1"], "unspecified fracture sacrum"],
@@ -428,7 +432,9 @@ const TRAUMA_RULES = [
   [[/^(?!.*(自發|伸|屈|踝|足|腳|肩|膝)).*肌腱/, TENDON_CUT_RE, /手|指/], ["S66.9"], "unspecified injury unspecified muscle tendon wrist hand level"],
   [[/(?<!後)前十字韌帶|\bacl\b/i, KNEE_LIG_RE], ["S83.51"], "sprain anterior cruciate ligament knee"],
   [[/後十字韌帶|\bpcl\b/i, KNEE_LIG_RE], ["S83.52"], "sprain posterior cruciate ligament knee"],
+  [[GAMEKEEPER_RE], ["S63.64"], "sprain metacarpophalangeal joint thumb"],
   ...LIGAMENT_SITE_RULES,
+  [[/踝/, /扭傷/], ["S93.4"], "sprain unspecified ligament ankle"],
   [[/^(?!.*(髕|patell)).*(膝|knee)/i, /脫臼|disloc/i, /韌帶|ligament/i], ["S83.1"], "unspecified dislocation knee"],
   [[/橈神經|radial nerve/i, NERVE_INJ_RE], ["S44.2","S54.2","S64.2"], "injury radial nerve"],
   [[/大腿/, /拉傷/], ["S76"], "strain unspecified muscle thigh", /strain/i],
